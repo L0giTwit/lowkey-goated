@@ -1,4 +1,4 @@
-/* SaathRide Frontend Application — Connected to FastAPI Backend (/api/v1) */
+/* SaathRide Minimalist Mobile-First Client — Connected to FastAPI (/api/v1) */
 
 const $ = (id) => document.getElementById(id);
 
@@ -38,6 +38,7 @@ const appState = {
   token: localStorage.getItem("saathride_token") || "",
   user: null,
   destType: "RAILWAY_STATION",
+  boardDestType: "",
   lastMatches: [],
   approvedPickups: [],
   adminTab: "reports"
@@ -56,12 +57,12 @@ function toast(msg) {
   const el = $("toast");
   el.textContent = msg;
   el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 3000);
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => el.classList.remove("show"), 3000);
 }
 
 function defaultTermBreakDate() {
-  const d = new Date(Date.now() + 7 * 86400000);
-  return d.toISOString().slice(0, 10);
+  return new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
 }
 
 async function apiFetch(path, options = {}) {
@@ -74,8 +75,8 @@ async function apiFetch(path, options = {}) {
     headers["Authorization"] = `Bearer ${appState.token}`;
   }
   const resp = await fetch(`${base}${path}`, { ...options, headers });
-  let data = null;
   const text = await resp.text();
+  let data = null;
   try {
     data = text ? JSON.parse(text) : null;
   } catch {
@@ -88,13 +89,14 @@ async function apiFetch(path, options = {}) {
   return data;
 }
 
-/* -------------------- NAVIGATION & MODAL -------------------- */
+/* -------------------- NAVIGATION & BOTTOM SHEET -------------------- */
 
 function showView(name) {
   document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
   const target = $(`view-${name}`);
   if (target) target.classList.add("active");
-  document.querySelectorAll(".nav button[data-view]").forEach((b) => {
+
+  document.querySelectorAll(".desktop-nav button[data-view], .bottom-nav button[data-view]").forEach((b) => {
     b.classList.toggle("active", b.dataset.view === name);
   });
 
@@ -115,40 +117,101 @@ function closeModal() {
   $("modal").classList.add("hidden");
 }
 
+/* -------------------- MINIMALIST CORRIDOR MAP -------------------- */
+
+function updateCorridorPreview(suggestedPickup = null) {
+  const { origin, dest } = getSelectedOriginAndDest();
+  $("map-route-label").textContent = `${origin.label} → ${dest.name}`;
+
+  const svg = $("corridor-svg");
+  const gridLines = [];
+  for (let x = 40; x < 600; x += 60) {
+    gridLines.push(`<line x1="${x}" y1="0" x2="${x}" y2="230" stroke="#e0e3e7" stroke-width="1"/>`);
+  }
+  for (let y = 30; y < 230; y += 50) {
+    gridLines.push(`<line x1="0" y1="${y}" x2="600" y2="${y}" stroke="#e0e3e7" stroke-width="1"/>`);
+  }
+
+  // Project lat/lon onto SVG viewport deterministically
+  const lats = [origin.lat, dest.lat, ...(suggestedPickup ? [suggestedPickup.latitude] : [])];
+  const lons = [origin.lon, dest.lon, ...(suggestedPickup ? [suggestedPickup.longitude] : [])];
+  const minLat = Math.min(...lats) - 0.02;
+  const maxLat = Math.max(...lats) + 0.02;
+  const minLon = Math.min(...lons) - 0.02;
+  const maxLon = Math.max(...lons) + 0.02;
+
+  const px = (lon) => 90 + ((lon - minLon) / Math.max(0.001, maxLon - minLon)) * 420;
+  const py = (lat) => 175 - ((lat - minLat) / Math.max(0.001, maxLat - minLat)) * 115;
+
+  const ox = px(origin.lon);
+  const oy = py(origin.lat);
+  const dx = px(dest.lon);
+  const dy = py(dest.lat);
+  const cx = (ox + dx) / 2;
+  const cy = Math.min(oy, dy) - 34;
+
+  let pickupSvg = "";
+  if (suggestedPickup) {
+    const kx = px(suggestedPickup.longitude);
+    const ky = py(suggestedPickup.latitude);
+    pickupSvg = `
+      <circle cx="${kx}" cy="${ky}" r="11" fill="#05944f" opacity="0.22"/>
+      <circle cx="${kx}" cy="${ky}" r="5.5" fill="#05944f" stroke="#ffffff" stroke-width="2"/>
+    `;
+  }
+
+  svg.innerHTML = `
+    <rect width="600" height="230" fill="#eef0f3"/>
+    ${gridLines.join("")}
+    <path d="M ${ox} ${oy} Q ${cx} ${cy} ${dx} ${dy}" fill="none" stroke="#111111" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M ${ox} ${oy} Q ${cx} ${cy} ${dx} ${dy}" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-dasharray="6 6" opacity="0.55"/>
+    ${pickupSvg}
+    <circle cx="${ox}" cy="${oy}" r="7" fill="#ffffff" stroke="#000000" stroke-width="3"/>
+    <rect x="${dx - 6}" y="${dy - 6}" width="12" height="12" rx="2" fill="#000000" stroke="#ffffff" stroke-width="2"/>
+  `;
+}
+
 /* -------------------- HEALTH & AUTH -------------------- */
 
 async function checkBackendHealth() {
   const pill = $("backend-status-pill");
+  const textEl = pill.querySelector(".status-text");
   try {
     const health = await apiFetch("/health");
-    pill.textContent = `● ${health.storage_backend.toUpperCase()} LIVE`;
-    pill.className = "pill green";
+    pill.className = "status-dot-pill live";
+    textEl.textContent = health.storage_backend === "sql" ? "Live" : "AWS";
   } catch {
-    pill.textContent = "● OFFLINE";
-    pill.className = "pill red";
+    pill.className = "status-dot-pill offline";
+    textEl.textContent = "Offline";
   }
 }
 
 async function hydrateCurrentUser() {
-  const authBtn = $("nav-auth-btn");
-  const adminBtn = $("nav-admin-btn");
+  const label = $("nav-auth-label");
+  const adminDesktop = $("nav-admin-desktop");
+  const adminMobile = $("nav-admin-mobile");
+
   if (!appState.token) {
     appState.user = null;
-    authBtn.textContent = "Sign in";
-    adminBtn.classList.add("hidden");
+    label.textContent = "Sign in";
+    adminDesktop.classList.add("hidden");
+    adminMobile.classList.add("hidden");
     return;
   }
   try {
     appState.user = await apiFetch("/api/v1/users/me");
-    authBtn.textContent = `${appState.user.full_name.split(" ")[0]} (${appState.user.role})`;
-    adminBtn.classList.toggle("hidden", appState.user.role !== "ADMIN");
+    label.textContent = appState.user.full_name.split(" ")[0];
+    const isAdmin = appState.user.role === "ADMIN";
+    adminDesktop.classList.toggle("hidden", !isAdmin);
+    adminMobile.classList.toggle("hidden", !isAdmin);
     await loadApprovedPickups();
   } catch {
     appState.token = "";
     appState.user = null;
     localStorage.removeItem("saathride_token");
-    authBtn.textContent = "Sign in";
-    adminBtn.classList.add("hidden");
+    label.textContent = "Sign in";
+    adminDesktop.classList.add("hidden");
+    adminMobile.classList.add("hidden");
   }
 }
 
@@ -164,19 +227,19 @@ async function loadApprovedPickups() {
 function openAuthModal() {
   if (appState.user) {
     openModal(
-      "Campus Account",
+      "Campus account",
       `
-      <div class="notice success">
-        Signed in as <b>${escapeHtml(appState.user.full_name)}</b> (${escapeHtml(appState.user.university_email)})
+      <div class="notice green">
+        <b>${escapeHtml(appState.user.full_name)}</b><br>
+        ${escapeHtml(appState.user.university_email)} · ${escapeHtml(appState.user.role)} (${escapeHtml(appState.user.verification_status)})
       </div>
-      <p class="muted">Role: <b>${escapeHtml(appState.user.role)}</b> · University: <b>${escapeHtml(appState.user.university_id)}</b> · Status: <b>${escapeHtml(appState.user.verification_status)}</b></p>
-      <div class="field" style="margin-top:14px">
-        <label>Backend API Base URL</label>
+      <div class="input-box" style="margin:12px 0">
+        <label for="cfg-api-base">API endpoint</label>
         <input id="cfg-api-base" value="${escapeHtml(appState.apiBase)}">
       </div>
-      <div class="btn-row">
-        <button class="btn outline" onclick="saveApiBase()">Save API URL</button>
-        <button class="btn danger" onclick="logoutUser()">Sign out</button>
+      <div class="two-col">
+        <button class="btn-uber outline" onclick="saveApiBase()">Save URL</button>
+        <button class="btn-uber danger" onclick="logoutUser()">Sign out</button>
       </div>
       `
     );
@@ -184,19 +247,26 @@ function openAuthModal() {
   }
 
   openModal(
-    "Campus Sign In / Register",
+    "Sign in to SaathRide",
     `
-    <div class="tabs">
-      <button class="active" id="auth-tab-login" onclick="switchAuthTab('login')">Sign In</button>
-      <button id="auth-tab-reg" onclick="switchAuthTab('register')">Register</button>
+    <div class="segmented-bar">
+      <button class="active" id="auth-tab-login" onclick="switchAuthTab('login')">Sign in</button>
+      <button id="auth-tab-reg" onclick="switchAuthTab('register')">Create account</button>
     </div>
 
-    <div id="auth-login-pane">
-      <div class="field"><label>University Email</label><input id="login-email" type="email" placeholder="student1@campus.ac.in"></div>
-      <div class="field"><label>Password</label><input id="login-pass" type="password" placeholder="Password"></div>
-      <button class="btn primary full" onclick="submitLogin()">Sign In →</button>
-      <div class="notice" style="margin-top:12px">
-        <b>Quick Demo Accounts</b> (when backend seeded with <code>AUTO_SEED_DEMO=true</code>, password <code>SaathRideDemo#2026</code>):
+    <div id="auth-login-pane" class="stack-gap">
+      <div class="input-box">
+        <label for="login-email">University email</label>
+        <input id="login-email" type="email" autocomplete="email" placeholder="student1@campus.ac.in">
+      </div>
+      <div class="input-box">
+        <label for="login-pass">Password</label>
+        <input id="login-pass" type="password" autocomplete="current-password" placeholder="Password">
+      </div>
+      <button class="btn-uber primary full" onclick="submitLogin()">Continue</button>
+
+      <div class="notice">
+        <b>Demo accounts</b> (password <code>SaathRideDemo#2026</code>):
         <div class="demo-pills">
           <button onclick="quickDemoLogin('student1@campus.ac.in')">Student 1</button>
           <button onclick="quickDemoLogin('student2@campus.ac.in')">Student 2</button>
@@ -206,26 +276,39 @@ function openAuthModal() {
       </div>
     </div>
 
-    <div id="auth-reg-pane" class="hidden">
-      <div class="field"><label>Full Name</label><input id="reg-name" placeholder="e.g. Ananya Sharma"></div>
-      <div class="field"><label>University Email</label><input id="reg-email" type="email" placeholder="name@campus.ac.in"></div>
-      <div class="field-grid">
-        <div class="field"><label>Password (min 8)</label><input id="reg-pass" type="password" placeholder="Strong password"></div>
-        <div class="field"><label>Campus Role</label>
-          <select id="reg-role"><option value="STUDENT">Student</option><option value="STAFF">Staff / Faculty</option></select>
+    <div id="auth-reg-pane" class="stack-gap hidden">
+      <div class="input-box">
+        <label for="reg-name">Full name</label>
+        <input id="reg-name" placeholder="Ananya Sharma">
+      </div>
+      <div class="input-box">
+        <label for="reg-email">University email</label>
+        <input id="reg-email" type="email" placeholder="name@campus.ac.in">
+      </div>
+      <div class="two-col">
+        <div class="input-box">
+          <label for="reg-pass">Password (8+ chars)</label>
+          <input id="reg-pass" type="password" placeholder="Password">
+        </div>
+        <div class="input-box">
+          <label for="reg-role">Role</label>
+          <select id="reg-role"><option value="STUDENT">Student</option><option value="STAFF">Staff</option></select>
         </div>
       </div>
-      <div class="field"><label>Hostel / Department (Optional)</label><input id="reg-affil" placeholder="e.g. Hostel Block A"></div>
-      <button class="btn primary full" onclick="submitRegister()">Create Campus Account →</button>
+      <div class="input-box">
+        <label for="reg-affil">Hostel or department (optional)</label>
+        <input id="reg-affil" placeholder="Hostel Block A">
+      </div>
+      <button class="btn-uber primary full" onclick="submitRegister()">Verify &amp; create account</button>
     </div>
 
-    <div class="field" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line)">
-      <label>Backend API Base URL</label>
-      <div class="btn-row">
-        <input id="cfg-api-base" style="flex:1" value="${escapeHtml(appState.apiBase)}">
-        <button class="btn outline" onclick="saveApiBase()">Save</button>
+    <details class="optional-drawer" style="margin-top:12px">
+      <summary>API connection settings</summary>
+      <div class="two-col" style="margin-top:8px">
+        <div class="input-box"><label for="cfg-api-base">Backend URL</label><input id="cfg-api-base" value="${escapeHtml(appState.apiBase)}"></div>
+        <button class="btn-uber outline" onclick="saveApiBase()">Save</button>
       </div>
-    </div>
+    </details>
     `
   );
 }
@@ -242,7 +325,7 @@ function saveApiBase() {
   if (!val) return;
   appState.apiBase = val;
   localStorage.setItem("saathride_api_base", val);
-  toast("API URL updated.");
+  toast("API endpoint saved.");
   checkBackendHealth();
 }
 
@@ -265,8 +348,7 @@ async function submitLogin() {
     localStorage.setItem("saathride_token", res.access_token);
     await hydrateCurrentUser();
     closeModal();
-    toast(`Welcome back, ${res.user.full_name}!`);
-    loadBoard();
+    toast(`Signed in as ${res.user.full_name}`);
   } catch (err) {
     toast(err.message);
   }
@@ -288,7 +370,7 @@ async function submitRegister() {
     localStorage.setItem("saathride_token", res.access_token);
     await hydrateCurrentUser();
     closeModal();
-    toast(`Account verified & signed in: ${res.user.full_name}`);
+    toast(`Account verified: ${res.user.full_name}`);
   } catch (err) {
     toast(err.message);
   }
@@ -300,11 +382,11 @@ function logoutUser() {
   localStorage.removeItem("saathride_token");
   hydrateCurrentUser();
   closeModal();
-  toast("Signed out.");
+  toast("Signed out");
   showView("home");
 }
 
-/* -------------------- HOME: TRAVEL POST & MATCHING -------------------- */
+/* -------------------- RIDE: TRAVEL POST & MATCHING -------------------- */
 
 function setDestType(type) {
   appState.destType = type;
@@ -314,6 +396,7 @@ function setDestType(type) {
   $("post-dest").innerHTML = list
     .map((d, idx) => `<option value="${idx}">${escapeHtml(d.name)}</option>`)
     .join("");
+  updateCorridorPreview();
 }
 
 function getSelectedOriginAndDest() {
@@ -325,32 +408,30 @@ function getSelectedOriginAndDest() {
 async function publishTravelPost() {
   if (!appState.user) {
     openAuthModal();
-    toast("Please sign in first.");
+    toast("Sign in to publish a travel plan");
     return;
   }
   const { origin, dest } = getSelectedOriginAndDest();
-  const payload = {
-    origin_area: origin.label,
-    origin_coordinates: { latitude: origin.lat, longitude: origin.lon },
-    destination_type: appState.destType,
-    destination_name: dest.name,
-    destination_id: dest.id,
-    destination_coordinates: { latitude: dest.lat, longitude: dest.lon },
-    departure_date: $("post-date").value,
-    departure_window_start: $("post-win-start").value,
-    departure_window_end: $("post-win-end").value,
-    approximate_number_of_travellers: Number($("post-travellers").value),
-    preferred_pickup_area: $("post-pickup-pref").value.trim() || "University Main Gate",
-    optional_notes: $("post-notes").value.trim() || null,
-    publish_immediately: true
-  };
-
   try {
     const post = await apiFetch("/api/v1/travel-posts", {
       method: "POST",
-      body: JSON.stringify(payload)
+      body: JSON.stringify({
+        origin_area: origin.label,
+        origin_coordinates: { latitude: origin.lat, longitude: origin.lon },
+        destination_type: appState.destType,
+        destination_name: dest.name,
+        destination_id: dest.id,
+        destination_coordinates: { latitude: dest.lat, longitude: dest.lon },
+        departure_date: $("post-date").value,
+        departure_window_start: $("post-win-start").value,
+        departure_window_end: $("post-win-end").value,
+        approximate_number_of_travellers: Number($("post-travellers").value),
+        preferred_pickup_area: $("post-pickup-pref").value.trim() || "University Main Gate",
+        optional_notes: $("post-notes").value.trim() || null,
+        publish_immediately: true
+      })
     });
-    toast("Travel post published! Finding compatible routes...");
+    toast("Plan published — finding route matches");
     const matchRes = await apiFetch(`/api/v1/travel-posts/${post.post_id}/matches`);
     renderMatchResults(matchRes, post.post_id);
   } catch (err) {
@@ -361,7 +442,7 @@ async function publishTravelPost() {
 async function searchMatchesOnly() {
   if (!appState.user) {
     openAuthModal();
-    toast("Please sign in first.");
+    toast("Sign in to preview matches");
     return;
   }
   const { origin, dest } = getSelectedOriginAndDest();
@@ -389,12 +470,14 @@ async function searchMatchesOnly() {
 function renderMatchResults(res, sourcePostId) {
   const matches = res.matches || [];
   appState.lastMatches = matches;
-  $("matches-count-pill").textContent = `${matches.length} MATCH${matches.length === 1 ? "" : "ES"}`;
-  $("matches-sub").textContent = `Evaluated ${res.total_candidates_evaluated} campus travel post(s)`;
+  $("matches-count-pill").textContent = `${matches.length} match${matches.length === 1 ? "" : "es"}`;
+  $("matches-sub").textContent = `${res.total_candidates_evaluated} post(s) checked`;
+
+  updateCorridorPreview(matches[0]?.suggested_pickup_point || null);
 
   if (!matches.length) {
     $("match-results").innerHTML =
-      '<div class="notice">No compatible route matches found for this window yet. Try adjusting your departure window or browse the Term-Break Travel Board.</div>';
+      '<div class="empty-card"><strong>No compatible matches yet</strong>Try widening your time window or check the Term-Break Board.</div>';
     return;
   }
 
@@ -402,38 +485,31 @@ function renderMatchResults(res, sourcePostId) {
     .map((m) => {
       const sb = m.score_breakdown;
       const pkp = m.suggested_pickup_point;
-      const actionBtn = m.active_group_id
-        ? `<button class="btn primary" onclick="requestJoinFromMatch('${escapeHtml(m.active_group_id)}', '${escapeHtml(sourcePostId || "")}')">Request to Join Group →</button>`
+      const cta = m.active_group_id
+        ? `<button class="btn-uber primary full" onclick="requestJoinFromMatch('${escapeHtml(m.active_group_id)}', '${escapeHtml(sourcePostId || "")}')">Request to join group</button>`
         : sourcePostId
-          ? `<button class="btn primary" onclick="createGroupFromPost('${escapeHtml(sourcePostId)}', '${escapeHtml(pkp?.point_id || "")}')">Form Group (${escapeHtml(pkp?.name || "Main Gate")}) →</button>`
-          : `<button class="btn outline" onclick="publishTravelPost()">Publish Plan to Form Group</button>`;
+          ? `<button class="btn-uber primary full" onclick="createGroupFromPost('${escapeHtml(sourcePostId)}', '${escapeHtml(pkp?.point_id || "")}')">Form group · ${escapeHtml(pkp?.name || "Main Gate")}</button>`
+          : `<button class="btn-uber ghost full" onclick="publishTravelPost()">Publish plan to connect</button>`;
 
       return `
-        <article class="match-card">
-          <div class="match-top">
+        <article class="match-item">
+          <div class="match-head">
             <div>
-              <strong style="font-size:15px">${escapeHtml(m.origin_area)} → ${escapeHtml(m.destination)}</strong>
-              <div class="muted">${escapeHtml(m.departure_date)} · ${escapeHtml(m.departure_window.start)}–${escapeHtml(m.departure_window.end)} · ${m.approximate_number_of_travellers} traveller(s)</div>
+              <div class="match-title">${escapeHtml(m.origin_area)} → ${escapeHtml(m.destination)}</div>
+              <div class="match-sub">${escapeHtml(m.departure_date)} · ${escapeHtml(m.departure_window.start)}–${escapeHtml(m.departure_window.end)} · ${m.approximate_number_of_travellers} seat(s)</div>
             </div>
-            <div class="score-badge">${m.match_score}%<div style="font-size:9px;font-weight:700;color:#cbd5e1">MATCH</div></div>
+            <span class="score-pill">${m.match_score}% match</span>
           </div>
 
-          <div class="score-bars">
-            <div>Route (${Math.round(sb.route_compatibility_score)}%)<div class="score-bar-track"><div class="score-bar-fill" style="width:${Math.min(100, sb.route_compatibility_score)}%"></div></div></div>
-            <div>Timing (${Math.round(sb.departure_window_score)}%)<div class="score-bar-track"><div class="score-bar-fill" style="width:${Math.min(100, sb.departure_window_score)}%"></div></div></div>
-            <div>Pickup (${Math.round(sb.pickup_accessibility_score)}%)<div class="score-bar-track"><div class="score-bar-fill" style="width:${Math.min(100, sb.pickup_accessibility_score)}%"></div></div></div>
+          ${pkp ? `<div class="pickup-strip"><span>Pickup: ${escapeHtml(pkp.name)}</span><span>~${pkp.estimated_walk_minutes_requester}m / ~${pkp.estimated_walk_minutes_candidate}m walk</span></div>` : ""}
+
+          <div class="metrics-line">
+            <span>Route ${Math.round(sb.route_compatibility_score)}%</span>
+            <span>Time ${Math.round(sb.departure_window_score)}%</span>
+            <span>Pickup ${Math.round(sb.pickup_accessibility_score)}%</span>
           </div>
 
-          ${pkp ? `<div class="notice success" style="margin:8px 0"><b>Suggested Common Pickup:</b> ${escapeHtml(pkp.name)} (${escapeHtml(pkp.approximate_address)}) · ~${pkp.estimated_walk_minutes_requester} min / ~${pkp.estimated_walk_minutes_candidate} min walk</div>` : ""}
-
-          <ul class="reasons-list">
-            ${(m.match_reasons || []).map((r) => `<li>${escapeHtml(r)}</li>`).join("")}
-          </ul>
-
-          <div class="btn-row">
-            ${actionBtn}
-            ${m.active_group_id ? `<span class="pill blue">Already in group ${escapeHtml(m.active_group_id)}</span>` : ""}
-          </div>
+          ${cta}
         </article>
       `;
     })
@@ -450,7 +526,7 @@ async function createGroupFromPost(postId, suggestedPointId) {
         proposed_pickup_point_ids: suggestedPointId ? [suggestedPointId] : []
       })
     });
-    toast(`Group ${res.group_id} formed!`);
+    toast(`Group ${res.group_id} created`);
     showView("groups");
   } catch (err) {
     toast(err.message);
@@ -463,69 +539,87 @@ async function requestJoinFromMatch(groupId, postId) {
       method: "POST",
       body: JSON.stringify({
         post_id: postId || null,
-        message: "Matched via SaathRide route corridor"
+        message: "Matched via SaathRide"
       })
     });
-    toast("Join request sent to group organiser!");
+    toast("Join request sent");
     showView("groups");
   } catch (err) {
     toast(err.message);
   }
 }
 
-/* -------------------- TERM-BREAK BOARD -------------------- */
+/* -------------------- BOARD -------------------- */
+
+function setBoardDestChip(type, btn) {
+  appState.boardDestType = type;
+  document.querySelectorAll("#board-type-chips .chip").forEach((c) => c.classList.remove("active"));
+  btn.classList.add("active");
+  loadBoard();
+}
+
+let boardDebounce;
+function debouncedLoadBoard() {
+  clearTimeout(boardDebounce);
+  boardDebounce = setTimeout(loadBoard, 300);
+}
 
 async function loadBoard() {
   if (!appState.user) {
-    $("board-container").innerHTML = '<div class="notice">Sign in to view your university Term-Break Travel Board.</div>';
+    $("board-container").innerHTML = '<div class="empty-card">Sign in to view your university Term-Break Travel Board.</div>';
     return;
   }
   const params = new URLSearchParams();
   if ($("board-date").value) params.set("departure_date", $("board-date").value);
-  if ($("board-dest-type").value) params.set("destination_type", $("board-dest-type").value);
+  if (appState.boardDestType) params.set("destination_type", appState.boardDestType);
   if ($("board-window").value) params.set("departure_window", $("board-window").value);
   if ($("board-dest-filter").value.trim()) params.set("destination", $("board-dest-filter").value.trim());
 
   try {
     const board = await apiFetch(`/api/v1/term-break-board?${params.toString()}`);
-    if (!board.groups || !board.groups.length) {
-      $("board-container").innerHTML = '<div class="notice">No active travel posts found for the selected date and filters.</div>';
+    if (!board.groups?.length) {
+      $("board-container").innerHTML = '<div class="empty-card">No departures found for this date and filter.</div>';
       return;
     }
+
     $("board-container").innerHTML = board.groups
       .map(
         (g) => `
-      <section class="board-dest">
-        <div class="panel-head" style="margin-bottom:8px">
+      <div class="board-group">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
           <div>
-            <h2>${escapeHtml(g.destination_name)}</h2>
-            <div class="muted">${escapeHtml(g.departure_date)} · ${g.total_posts} post(s)</div>
+            <strong style="font-size:17px">${escapeHtml(g.destination_name)}</strong>
+            <div style="font-size:12px;color:var(--muted)">${escapeHtml(g.departure_date)} · ${g.total_posts} departure(s)</div>
           </div>
-          <span class="pill blue">${escapeHtml(g.destination_type.replace("_", " "))}</span>
+          <span class="badge blue">${escapeHtml(g.destination_type === "AIRPORT" ? "Airport" : "Station")}</span>
         </div>
+
         ${g.time_buckets
           .map(
             (b) => `
           <div class="board-bucket">
-            <h4>${escapeHtml(b.label)}</h4>
+            <div class="board-bucket-title">${escapeHtml(b.label)}</div>
             ${b.slots
               .map(
                 (s) => `
               <div class="board-slot">
-                <strong>${escapeHtml(s.start)} – ${escapeHtml(s.end)}</strong> <span class="pill">${s.post_count} post(s)</span>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <strong style="font-size:14px">${escapeHtml(s.start)} – ${escapeHtml(s.end)}</strong>
+                  <span class="badge">${s.post_count} post(s)</span>
+                </div>
                 <div class="board-posts">
                   ${s.posts
                     .map(
                       (p) => `
-                    <div class="board-post-item">
-                      <div><b>${escapeHtml(p.origin_area)}</b></div>
-                      <div class="muted">Pickup pref: ${escapeHtml(p.preferred_pickup_area)} · ${p.approximate_number_of_travellers} traveller(s)</div>
-                      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-                        <span class="pill ${p.post_status === "GROUPED" ? "lime" : "green"}">${escapeHtml(p.post_status)}</span>
+                    <div class="board-post">
+                      <strong>${escapeHtml(p.origin_area)}</strong>
+                      <span style="font-size:12px;color:var(--muted)">Pickup: ${escapeHtml(p.preferred_pickup_area)} · ${p.approximate_number_of_travellers} seat(s)</span>
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;gap:6px">
+                        <span class="badge ${p.post_status === "GROUPED" ? "amber" : "green"}">${escapeHtml(p.post_status)}</span>
                         ${
                           p.active_group_id
-                            ? `<button class="btn primary" style="padding:6px 10px;font-size:11px" onclick="requestJoinFromMatch('${escapeHtml(p.active_group_id)}', '')">Join Group</button>`
-                            : `<button class="btn outline" style="padding:6px 10px;font-size:11px" onclick="inspectMatchesForBoardPost('${escapeHtml(p.post_id)}')">Check Match</button>`
+                            ? `<button class="btn-uber primary sm" onclick="requestJoinFromMatch('${escapeHtml(p.active_group_id)}', '')">Join</button>`
+                            : `<button class="btn-uber outline sm" onclick="inspectMatchesForBoardPost('${escapeHtml(p.post_id)}')">Match</button>`
                         }
                       </div>
                     </div>`
@@ -538,11 +632,11 @@ async function loadBoard() {
           </div>`
           )
           .join("")}
-      </section>`
+      </div>`
       )
       .join("");
   } catch (err) {
-    $("board-container").innerHTML = `<div class="notice warn">${escapeHtml(err.message)}</div>`;
+    $("board-container").innerHTML = `<div class="empty-card">${escapeHtml(err.message)}</div>`;
   }
 }
 
@@ -551,13 +645,21 @@ async function inspectMatchesForBoardPost(postId) {
     const res = await apiFetch(`/api/v1/travel-posts/${postId}/matches`);
     renderMatchResults(res, null);
     showView("home");
-    toast(`Found ${res.matches.length} compatible route(s) for ${postId}.`);
+    toast(`Found ${res.matches.length} compatible route(s)`);
   } catch (err) {
     toast(err.message);
   }
 }
 
 /* -------------------- GROUPS & PICKUPS -------------------- */
+
+function switchGroupsTab(tab, btn) {
+  document.querySelectorAll("#view-groups .segmented-bar button").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  $("groups-pane-groups").classList.toggle("hidden", tab !== "groups");
+  $("groups-pane-posts").classList.toggle("hidden", tab !== "posts");
+  $("groups-pane-requests").classList.toggle("hidden", tab !== "requests");
+}
 
 async function loadGroupsAndPosts() {
   if (!appState.user) return;
@@ -568,60 +670,57 @@ async function loadGroupsAndPosts() {
       apiFetch("/api/v1/groups/my")
     ]);
 
+    $("my-groups-list").innerHTML = groups.length
+      ? groups
+          .map(
+            (g) => `
+          <div class="list-card" style="margin-bottom:10px">
+            <div class="list-card-body">
+              <strong>${escapeHtml(g.destination_name)} · ${escapeHtml(g.departure_date)}</strong>
+              <p>${escapeHtml(g.departure_window.start)}–${escapeHtml(g.departure_window.end)} · ${g.member_count}/${g.preferred_group_size} members · <span class="badge ${g.group_status === "CONFIRMED" ? "green" : "blue"}">${escapeHtml(g.group_status)}</span></p>
+              ${g.confirmed_pickup_point ? `<p style="color:var(--green);font-weight:600">Pickup: ${escapeHtml(g.confirmed_pickup_point.name)}</p>` : ""}
+            </div>
+            <div class="list-card-actions">
+              <button class="btn-uber primary sm" onclick="openGroupWorkspace('${escapeHtml(g.group_id)}')">Manage</button>
+              ${g.group_status !== "CANCELLED" && g.group_status !== "COMPLETED" ? `<button class="btn-uber danger sm" onclick="leaveOrCancelGroup('${escapeHtml(g.group_id)}', ${g.organiser_id === appState.user.user_id})">${g.organiser_id === appState.user.user_id ? "Cancel" : "Leave"}</button>` : ""}
+            </div>
+          </div>`
+          )
+          .join("")
+      : '<div class="empty-card">No active shared ride groups yet.</div>';
+
     const posts = postsPage.items || [];
     $("my-posts-list").innerHTML = posts.length
       ? posts
           .map(
             (p) => `
-          <div class="ride-card">
-            <div class="avatar">📍</div>
-            <div class="ride-info">
+          <div class="list-card" style="margin-bottom:10px">
+            <div class="list-card-body">
               <strong>${escapeHtml(p.origin_area)} → ${escapeHtml(p.destination_name)}</strong>
-              <p>${escapeHtml(p.departure_date)} · ${escapeHtml(p.departure_window_start)}–${escapeHtml(p.departure_window_end)} · <span class="pill lime">${escapeHtml(p.post_status)}</span></p>
+              <p>${escapeHtml(p.departure_date)} · ${escapeHtml(p.departure_window_start)}–${escapeHtml(p.departure_window_end)} · <span class="badge">${escapeHtml(p.post_status)}</span></p>
             </div>
-            <div class="ride-actions">
-              ${p.post_status === "PUBLISHED" ? `<button class="btn primary" onclick="createGroupFromPost('${escapeHtml(p.post_id)}', '')">Form Group</button>` : ""}
-              ${p.post_status === "PUBLISHED" ? `<button class="btn danger" onclick="cancelPost('${escapeHtml(p.post_id)}')">Cancel</button>` : ""}
+            <div class="list-card-actions">
+              ${p.post_status === "PUBLISHED" ? `<button class="btn-uber primary sm" onclick="createGroupFromPost('${escapeHtml(p.post_id)}', '')">Form Group</button>` : ""}
+              ${p.post_status === "PUBLISHED" ? `<button class="btn-uber danger sm" onclick="cancelPost('${escapeHtml(p.post_id)}')">Cancel</button>` : ""}
             </div>
           </div>`
           )
           .join("")
-      : '<div class="notice">No travel posts yet. Publish one from the Plan &amp; Match view.</div>';
+      : '<div class="empty-card">No travel posts yet.</div>';
 
     $("my-join-requests-list").innerHTML = joinReqs.length
       ? joinReqs
           .map(
             (r) => `
-          <div class="ride-card">
-            <div class="avatar">↗</div>
-            <div class="ride-info">
+          <div class="list-card" style="margin-bottom:10px">
+            <div class="list-card-body">
               <strong>Group ${escapeHtml(r.group_id)}</strong>
-              <p>Request ${escapeHtml(r.request_id)} · <span class="pill ${r.status === "ACCEPTED" ? "green" : r.status === "REJECTED" ? "red" : "lime"}">${escapeHtml(r.status)}</span></p>
+              <p>Request ${escapeHtml(r.request_id)} · <span class="badge ${r.status === "ACCEPTED" ? "green" : r.status === "REJECTED" ? "red" : "amber"}">${escapeHtml(r.status)}</span></p>
             </div>
           </div>`
           )
           .join("")
-      : '<div class="notice">No outgoing join requests yet.</div>';
-
-    $("my-groups-list").innerHTML = groups.length
-      ? groups
-          .map(
-            (g) => `
-          <div class="ride-card">
-            <div class="avatar">👥</div>
-            <div class="ride-info">
-              <strong>${escapeHtml(g.destination_name)} · ${escapeHtml(g.departure_date)} (${escapeHtml(g.departure_window.start)}–${escapeHtml(g.departure_window.end)})</strong>
-              <p>Group <code>${escapeHtml(g.group_id)}</code> · ${g.member_count}/${g.preferred_group_size} members · <span class="pill ${g.group_status === "CONFIRMED" ? "green" : "lime"}">${escapeHtml(g.group_status)}</span></p>
-              ${g.confirmed_pickup_point ? `<p style="color:var(--green)"><b>Confirmed Pickup:</b> ${escapeHtml(g.confirmed_pickup_point.name)}</p>` : ""}
-            </div>
-            <div class="ride-actions">
-              <button class="btn outline" onclick="openGroupWorkspace('${escapeHtml(g.group_id)}')">Manage / Pickup</button>
-              ${g.group_status !== "CANCELLED" && g.group_status !== "COMPLETED" ? `<button class="btn danger" onclick="leaveOrCancelGroup('${escapeHtml(g.group_id)}', ${g.organiser_id === appState.user.user_id})">${g.organiser_id === appState.user.user_id ? "Cancel Group" : "Leave"}</button>` : ""}
-            </div>
-          </div>`
-          )
-          .join("")
-      : '<div class="notice">No active shared ride groups yet.</div>';
+      : '<div class="empty-card">No outgoing join requests yet.</div>';
   } catch (err) {
     toast(err.message);
   }
@@ -630,7 +729,7 @@ async function loadGroupsAndPosts() {
 async function cancelPost(postId) {
   try {
     await apiFetch(`/api/v1/travel-posts/${postId}`, { method: "DELETE" });
-    toast("Travel post cancelled.");
+    toast("Travel post cancelled");
     loadGroupsAndPosts();
   } catch (err) {
     toast(err.message);
@@ -640,7 +739,7 @@ async function cancelPost(postId) {
 async function leaveOrCancelGroup(groupId, isOrganiser) {
   try {
     await apiFetch(`/api/v1/groups/${groupId}/${isOrganiser ? "cancel" : "leave"}`, { method: "POST" });
-    toast(isOrganiser ? "Group cancelled." : "Left group.");
+    toast(isOrganiser ? "Group cancelled" : "Left group");
     loadGroupsAndPosts();
   } catch (err) {
     toast(err.message);
@@ -655,43 +754,40 @@ async function openGroupWorkspace(groupId) {
       apiFetch(`/api/v1/groups/${groupId}/pickup-proposals`)
     ]);
     const isOrganiser = group.organiser_id === appState.user.user_id;
-    let joinReqs = [];
-    if (isOrganiser) {
-      joinReqs = await apiFetch(`/api/v1/groups/${groupId}/requests`);
-    }
+    const joinReqs = isOrganiser ? await apiFetch(`/api/v1/groups/${groupId}/requests`) : [];
 
     const stages = ["FORMING", "AWAITING_PICKUP_CONFIRMATION", "CONFIRMED", "COMPLETED"];
     const stepIdx = stages.indexOf(group.group_status);
-
     const pickupOpts = appState.approvedPickups
-      .map((p) => `<option value="${escapeHtml(p.point_id)}">${escapeHtml(p.name)} (${escapeHtml(p.approximate_address)})</option>`)
+      .map((p) => `<option value="${escapeHtml(p.point_id)}">${escapeHtml(p.name)}</option>`)
       .join("");
-
     const approvedProposal = proposals.find((p) => p.approval_status === "APPROVED");
 
     openModal(
-      `Group ${group.group_id}`,
+      `${group.destination_name}`,
       `
-      <div class="status-track">
-        ${["Forming", "Pickup Vote", "Confirmed", "Completed"]
+      <div class="stepper">
+        ${["Forming", "Pickup vote", "Confirmed", "Done"]
           .map((lbl, idx) => `<div class="step ${stepIdx >= idx ? "done" : ""}">${lbl}</div>`)
           .join("")}
       </div>
-      <p><b>Destination:</b> ${escapeHtml(group.destination_name)} · <b>Date:</b> ${escapeHtml(group.departure_date)} (${escapeHtml(group.departure_window.start)}–${escapeHtml(group.departure_window.end)})</p>
-      <p><b>Members (${members.length}/${group.preferred_group_size}):</b> ${members.map((m) => `${escapeHtml(m.full_name)} (${escapeHtml(m.role)})`).join(", ")}</p>
+      <div class="notice">
+        <b>${escapeHtml(group.departure_date)} · ${escapeHtml(group.departure_window.start)}–${escapeHtml(group.departure_window.end)}</b><br>
+        Members (${members.length}/${group.preferred_group_size}): ${members.map((m) => escapeHtml(m.full_name)).join(", ")}
+      </div>
 
       ${
         isOrganiser && joinReqs.some((r) => r.status === "PENDING")
-          ? `<div style="margin-top:12px"><h4 style="margin:0 0 8px">Pending Join Requests</h4>
+          ? `<div style="margin:12px 0"><div class="section-label" style="margin-bottom:6px">Join requests</div>
           ${joinReqs
             .filter((r) => r.status === "PENDING")
             .map(
               (r) => `
             <div class="board-slot" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <span>User <code>${escapeHtml(r.requester_id)}</code>${r.message ? ` — "${escapeHtml(r.message)}"` : ""}</span>
-              <span class="btn-row">
-                <button class="btn primary" style="padding:6px 10px;font-size:11px" onclick="handleJoinDecision('${escapeHtml(r.request_id)}','accept','${escapeHtml(groupId)}')">Accept</button>
-                <button class="btn danger" style="padding:6px 10px;font-size:11px" onclick="handleJoinDecision('${escapeHtml(r.request_id)}','reject','${escapeHtml(groupId)}')">Reject</button>
+              <span style="font-size:13px">${escapeHtml(r.requester_id)}</span>
+              <span style="display:flex;gap:6px">
+                <button class="btn-uber primary sm" onclick="handleJoinDecision('${escapeHtml(r.request_id)}','accept','${escapeHtml(groupId)}')">Accept</button>
+                <button class="btn-uber danger sm" onclick="handleJoinDecision('${escapeHtml(r.request_id)}','reject','${escapeHtml(groupId)}')">Reject</button>
               </span>
             </div>`
             )
@@ -699,46 +795,46 @@ async function openGroupWorkspace(groupId) {
           : ""
       }
 
-      <div style="margin-top:14px">
-        <h4 style="margin:0 0 8px">Pickup Point Proposals</h4>
+      <div style="margin:12px 0">
+        <div class="section-label" style="margin-bottom:6px">Pickup consensus</div>
         ${
           proposals.length
             ? proposals
                 .map(
                   (p) => `
               <div class="board-slot">
-                <div><b>${escapeHtml(p.location_name)}</b> <span class="pill ${p.approval_status === "APPROVED" ? "green" : p.approval_status === "REJECTED" ? "red" : "lime"}">${escapeHtml(p.approval_status)}</span></div>
-                <div class="muted">${escapeHtml(p.approximate_address)} · Approvals: ${p.approvals.length}/${group.member_count} · Rejections: ${p.rejections.length}</div>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <strong style="font-size:14px">${escapeHtml(p.location_name)}</strong>
+                  <span class="badge ${p.approval_status === "APPROVED" ? "green" : p.approval_status === "REJECTED" ? "red" : "amber"}">${escapeHtml(p.approval_status)}</span>
+                </div>
+                <div style="font-size:12px;color:var(--muted);margin-top:3px">${escapeHtml(p.approximate_address)} · ${p.approvals.length}/${group.member_count} approved</div>
                 ${
                   group.group_status !== "CONFIRMED" && group.group_status !== "CANCELLED"
-                    ? `<div class="btn-row" style="margin-top:8px">
-                        <button class="btn primary" style="padding:6px 10px;font-size:11px" onclick="voteProposal('${escapeHtml(groupId)}','${escapeHtml(p.pickup_proposal_id)}','APPROVE')">Approve</button>
-                        <button class="btn danger" style="padding:6px 10px;font-size:11px" onclick="voteProposal('${escapeHtml(groupId)}','${escapeHtml(p.pickup_proposal_id)}','REJECT')">Reject</button>
+                    ? `<div style="display:flex;gap:8px;margin-top:8px">
+                        <button class="btn-uber primary sm" onclick="voteProposal('${escapeHtml(groupId)}','${escapeHtml(p.pickup_proposal_id)}','APPROVE')">Approve</button>
+                        <button class="btn-uber danger sm" onclick="voteProposal('${escapeHtml(groupId)}','${escapeHtml(p.pickup_proposal_id)}','REJECT')">Reject</button>
                        </div>`
                     : ""
                 }
               </div>`
                 )
                 .join("")
-            : '<div class="notice">No pickup proposals yet. Propose an approved campus pickup location below.</div>'
+            : '<div class="notice">No pickup proposed yet.</div>'
         }
       </div>
 
       ${
         group.group_status !== "CONFIRMED" && group.group_status !== "CANCELLED"
-          ? `<div class="field" style="margin-top:14px">
-              <label>Propose Approved Public Pickup Point</label>
-              <div class="btn-row">
-                <select id="modal-pickup-select" style="flex:1">${pickupOpts}</select>
-                <button class="btn dark" onclick="proposePickup('${escapeHtml(groupId)}')">Propose</button>
-              </div>
+          ? `<div class="two-col" style="margin-top:10px">
+              <div class="input-box"><label for="modal-pickup-select">Approved pickup</label><select id="modal-pickup-select">${pickupOpts}</select></div>
+              <button class="btn-uber outline" onclick="proposePickup('${escapeHtml(groupId)}')">Propose</button>
              </div>`
           : ""
       }
 
       ${
         isOrganiser && approvedProposal && group.group_status !== "CONFIRMED"
-          ? `<button class="btn primary full" style="margin-top:10px" onclick="confirmGroupPickup('${escapeHtml(groupId)}','${escapeHtml(approvedProposal.pickup_proposal_id)}')">Finalise Pickup &amp; Create Trip Record →</button>`
+          ? `<button class="btn-uber primary full" style="margin-top:12px" onclick="confirmGroupPickup('${escapeHtml(groupId)}','${escapeHtml(approvedProposal.pickup_proposal_id)}')">Confirm pickup &amp; create trip</button>`
           : ""
       }
       `
@@ -751,7 +847,7 @@ async function openGroupWorkspace(groupId) {
 async function handleJoinDecision(requestId, action, groupId) {
   try {
     await apiFetch(`/api/v1/join-requests/${requestId}/${action}`, { method: "POST" });
-    toast(`Join request ${action}ed.`);
+    toast(`Request ${action}ed`);
     openGroupWorkspace(groupId);
     loadGroupsAndPosts();
   } catch (err) {
@@ -767,9 +863,8 @@ async function proposePickup(groupId) {
       method: "POST",
       body: JSON.stringify({ pickup_point_id: ptId })
     });
-    toast("Pickup location proposed!");
+    toast("Pickup proposed");
     openGroupWorkspace(groupId);
-    loadGroupsAndPosts();
   } catch (err) {
     toast(err.message);
   }
@@ -794,7 +889,7 @@ async function confirmGroupPickup(groupId, proposalId) {
       method: "POST",
       body: JSON.stringify({ proposal_id: proposalId })
     });
-    toast(`Group confirmed! Trip ${res.trip.trip_id} created.`);
+    toast(`Confirmed · Trip ${res.trip.trip_id}`);
     closeModal();
     loadGroupsAndPosts();
     showView("trips");
@@ -803,7 +898,7 @@ async function confirmGroupPickup(groupId, proposalId) {
   }
 }
 
-/* -------------------- TRIPS & REPORTING -------------------- */
+/* -------------------- ACTIVITY: TRIPS & REPORTS -------------------- */
 
 async function loadTripsAndReports() {
   if (!appState.user) return;
@@ -817,35 +912,36 @@ async function loadTripsAndReports() {
       ? trips
           .map(
             (t) => `
-          <div class="ride-card">
-            <div class="avatar">🎫</div>
-            <div class="ride-info">
+          <div class="list-card">
+            <div class="list-card-body">
               <strong>${escapeHtml(t.destination.destination_name)}</strong>
-              <p>${escapeHtml(t.scheduled_departure)} · Pickup: ${escapeHtml(t.confirmed_pickup_point.name)}</p>
-              <p>Trip <code>${escapeHtml(t.trip_id)}</code> · <span class="pill ${t.trip_status === "COMPLETED" ? "green" : t.trip_status === "CANCELLED" ? "red" : "lime"}">${escapeHtml(t.trip_status)}</span></p>
+              <p>${escapeHtml(t.scheduled_departure)} · ${escapeHtml(t.confirmed_pickup_point.name)}</p>
+              <p><span class="badge ${t.trip_status === "COMPLETED" ? "green" : t.trip_status === "CANCELLED" ? "red" : "blue"}">${escapeHtml(t.trip_status)}</span></p>
             </div>
-            <div class="ride-actions">
-              ${t.trip_status === "CONFIRMED" ? `<button class="btn outline" onclick="tripAction('${escapeHtml(t.trip_id)}','confirm-departure')">Depart</button>` : ""}
-              ${t.trip_status === "CONFIRMED" || t.trip_status === "DEPARTED" ? `<button class="btn primary" onclick="tripAction('${escapeHtml(t.trip_id)}','complete')">Complete</button>` : ""}
-              ${t.trip_status === "CONFIRMED" || t.trip_status === "SCHEDULED" ? `<button class="btn danger" onclick="tripAction('${escapeHtml(t.trip_id)}','cancel')">Cancel</button>` : ""}
+            <div class="list-card-actions">
+              ${t.trip_status === "CONFIRMED" ? `<button class="btn-uber outline sm" onclick="tripAction('${escapeHtml(t.trip_id)}','confirm-departure')">Departed</button>` : ""}
+              ${t.trip_status === "CONFIRMED" || t.trip_status === "DEPARTED" ? `<button class="btn-uber primary sm" onclick="tripAction('${escapeHtml(t.trip_id)}','complete')">Complete</button>` : ""}
+              ${t.trip_status === "CONFIRMED" || t.trip_status === "SCHEDULED" ? `<button class="btn-uber danger sm" onclick="tripAction('${escapeHtml(t.trip_id)}','cancel')">Cancel</button>` : ""}
             </div>
           </div>`
           )
           .join("")
-      : '<div class="notice">No digital trip records yet. Finalise a group pickup to generate one.</div>';
+      : '<div class="empty-card">No digital trips yet. Confirm a group pickup to create one.</div>';
 
     $("my-reports-list").innerHTML = reports.length
       ? reports
           .map(
             (r) => `
-          <div class="board-slot">
-            <strong>${escapeHtml(r.category)}</strong> <span class="pill lime">${escapeHtml(r.report_status)}</span>
-            <p class="muted" style="margin:4px 0 0">${escapeHtml(r.description)}</p>
-            ${r.resolution_summary ? `<p style="margin:4px 0 0;color:var(--green);font-size:12px"><b>Resolution:</b> ${escapeHtml(r.resolution_summary)}</p>` : ""}
+          <div class="list-card">
+            <div class="list-card-body">
+              <strong>${escapeHtml(r.category)} <span class="badge amber">${escapeHtml(r.report_status)}</span></strong>
+              <p>${escapeHtml(r.description)}</p>
+              ${r.resolution_summary ? `<p style="color:var(--green)"><b>Resolution:</b> ${escapeHtml(r.resolution_summary)}</p>` : ""}
+            </div>
           </div>`
           )
           .join("")
-      : '<div class="notice">No reports submitted.</div>';
+      : '<div class="empty-card">No reports submitted.</div>';
   } catch (err) {
     toast(err.message);
   }
@@ -854,7 +950,7 @@ async function loadTripsAndReports() {
 async function tripAction(tripId, action) {
   try {
     await apiFetch(`/api/v1/trips/${tripId}/${action}`, { method: "POST" });
-    toast(`Trip updated (${action}).`);
+    toast("Trip updated");
     loadTripsAndReports();
   } catch (err) {
     toast(err.message);
@@ -868,7 +964,7 @@ async function submitReport() {
   }
   const desc = $("report-description").value.trim();
   if (desc.length < 10) {
-    toast("Please provide at least 10 characters describing the issue.");
+    toast("Please enter at least 10 characters");
     return;
   }
   try {
@@ -882,7 +978,7 @@ async function submitReport() {
       })
     });
     $("report-description").value = "";
-    toast("Confidential safety report submitted.");
+    toast("Confidential report submitted");
     loadTripsAndReports();
   } catch (err) {
     toast(err.message);
@@ -891,17 +987,17 @@ async function submitReport() {
 
 function showEmergencyModal() {
   openModal(
-    "Emergency Assistance",
-    `<div class="notice warn">If you feel unsafe or face an emergency during coordination or travel, call <b>112</b> (National Emergency Number in India) or contact University Campus Security immediately.</div>
-     <p class="muted">You can also file a confidential safety report from the Trips &amp; Safety tab so campus administrators can review the incident.</p>`
+    "Emergency assistance",
+    `<div class="notice warn">In an immediate emergency, dial <b>112</b> (National Emergency Number in India) or contact Campus Security.</div>
+     <p style="font-size:13px;color:var(--muted)">You can also submit a confidential safety report in the Activity tab for campus administrator review.</p>`
   );
 }
 
-/* -------------------- ADMIN CONSOLE -------------------- */
+/* -------------------- ADMIN -------------------- */
 
 function setAdminTab(tab, btn) {
   appState.adminTab = tab;
-  document.querySelectorAll("#view-admin .tabs button").forEach((b) => b.classList.remove("active"));
+  document.querySelectorAll("#view-admin .segmented-bar button").forEach((b) => b.classList.remove("active"));
   btn.classList.add("active");
   loadAdminDashboard();
 }
@@ -917,73 +1013,47 @@ async function loadAdminDashboard() {
 
     if (appState.adminTab === "reports") {
       const reports = await apiFetch("/api/v1/admin/reports");
-      $("admin-tab-body").innerHTML = `
-        <table>
-          <thead><tr><th>ID</th><th>Category</th><th>Description</th><th>Status</th><th>Action</th></tr></thead>
-          <tbody>
-            ${
-              reports.length
-                ? reports
-                    .map(
-                      (r) => `
-                  <tr>
-                    <td><code>${escapeHtml(r.report_id)}</code></td>
-                    <td>${escapeHtml(r.category)}</td>
-                    <td>${escapeHtml(r.description)}</td>
-                    <td><span class="pill lime">${escapeHtml(r.report_status)}</span></td>
-                    <td><button class="btn primary" style="padding:6px 10px;font-size:11px" onclick="openAdminReportModal('${escapeHtml(r.report_id)}')">Review</button></td>
-                  </tr>`
-                    )
-                    .join("")
-                : '<tr><td colspan="5" class="muted">No reports found.</td></tr>'
-            }
-          </tbody>
-        </table>`;
+      $("admin-tab-body").innerHTML = `<div class="table-scroll"><table>
+        <thead><tr><th>ID</th><th>Category</th><th>Details</th><th>Status</th><th></th></tr></thead>
+        <tbody>${reports.length ? reports.map((r) => `
+          <tr>
+            <td><code>${escapeHtml(r.report_id)}</code></td>
+            <td>${escapeHtml(r.category)}</td>
+            <td>${escapeHtml(r.description)}</td>
+            <td><span class="badge amber">${escapeHtml(r.report_status)}</span></td>
+            <td><button class="btn-uber primary sm" onclick="openAdminReportModal('${escapeHtml(r.report_id)}')">Review</button></td>
+          </tr>`).join("") : '<tr><td colspan="5">No reports</td></tr>'}
+        </tbody></table></div>`;
     } else if (appState.adminTab === "users") {
       const users = await apiFetch("/api/v1/admin/users");
-      $("admin-tab-body").innerHTML = `
-        <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead>
-          <tbody>
-            ${users
-              .map(
-                (u) => `
-              <tr>
-                <td>${escapeHtml(u.full_name)}</td>
-                <td>${escapeHtml(u.university_email)}</td>
-                <td>${escapeHtml(u.role)}</td>
-                <td><span class="pill ${u.verification_status === "VERIFIED" ? "green" : u.verification_status === "SUSPENDED" ? "red" : "lime"}">${escapeHtml(u.verification_status)}</span></td>
-                <td class="btn-row">
-                  ${u.verification_status !== "VERIFIED" ? `<button class="btn primary" style="padding:6px 10px;font-size:11px" onclick="adminVerifyUser('${escapeHtml(u.user_id)}')">Verify</button>` : ""}
-                  ${u.verification_status !== "SUSPENDED" && u.user_id !== appState.user.user_id ? `<button class="btn danger" style="padding:6px 10px;font-size:11px" onclick="adminSuspendUser('${escapeHtml(u.user_id)}')">Suspend</button>` : ""}
-                </td>
-              </tr>`
-              )
-              .join("")}
-          </tbody>
-        </table>`;
+      $("admin-tab-body").innerHTML = `<div class="table-scroll"><table>
+        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
+        <tbody>${users.map((u) => `
+          <tr>
+            <td>${escapeHtml(u.full_name)}</td>
+            <td>${escapeHtml(u.university_email)}</td>
+            <td>${escapeHtml(u.role)}</td>
+            <td><span class="badge ${u.verification_status === "VERIFIED" ? "green" : u.verification_status === "SUSPENDED" ? "red" : "amber"}">${escapeHtml(u.verification_status)}</span></td>
+            <td style="display:flex;gap:6px">
+              ${u.verification_status !== "VERIFIED" ? `<button class="btn-uber primary sm" onclick="adminVerifyUser('${escapeHtml(u.user_id)}')">Verify</button>` : ""}
+              ${u.verification_status !== "SUSPENDED" && u.user_id !== appState.user.user_id ? `<button class="btn-uber danger sm" onclick="adminSuspendUser('${escapeHtml(u.user_id)}')">Suspend</button>` : ""}
+            </td>
+          </tr>`).join("")}
+        </tbody></table></div>`;
     } else {
       const pts = await apiFetch("/api/v1/pickup-points");
       $("admin-tab-body").innerHTML = `
-        <div class="btn-row" style="margin-bottom:12px">
-          <button class="btn primary" onclick="openAddPickupModal()">+ Add Approved Pickup Point</button>
-        </div>
-        <table>
+        <div style="margin-bottom:12px"><button class="btn-uber primary sm" onclick="openAddPickupModal()">+ Add pickup point</button></div>
+        <div class="table-scroll"><table>
           <thead><tr><th>Name</th><th>Address</th><th>Category</th><th>Coordinates</th></tr></thead>
-          <tbody>
-            ${pts
-              .map(
-                (p) => `
-              <tr>
-                <td>${escapeHtml(p.name)}</td>
-                <td>${escapeHtml(p.approximate_address)}</td>
-                <td>${escapeHtml(p.category)}</td>
-                <td>${p.coordinates.latitude.toFixed(4)}, ${p.coordinates.longitude.toFixed(4)}</td>
-              </tr>`
-              )
-              .join("")}
-          </tbody>
-        </table>`;
+          <tbody>${pts.map((p) => `
+            <tr>
+              <td>${escapeHtml(p.name)}</td>
+              <td>${escapeHtml(p.approximate_address)}</td>
+              <td>${escapeHtml(p.category)}</td>
+              <td>${p.coordinates.latitude.toFixed(4)}, ${p.coordinates.longitude.toFixed(4)}</td>
+            </tr>`).join("")}
+          </tbody></table></div>`;
     }
   } catch (err) {
     toast(err.message);
@@ -992,19 +1062,16 @@ async function loadAdminDashboard() {
 
 function openAdminReportModal(reportId) {
   openModal(
-    `Review Report ${reportId}`,
+    `Review ${reportId}`,
     `
-    <div class="field"><label>New Status</label>
-      <select id="adm-rep-status">
-        <option value="UNDER_REVIEW">UNDER_REVIEW</option>
-        <option value="RESOLVED">RESOLVED</option>
-        <option value="DISMISSED">DISMISSED</option>
-      </select>
-    </div>
-    <div class="field"><label>Admin Notes (internal)</label><textarea id="adm-rep-notes" rows="2"></textarea></div>
-    <div class="field"><label>Resolution Summary</label><textarea id="adm-rep-summary" rows="2"></textarea></div>
-    <button class="btn primary full" onclick="submitAdminReportUpdate('${escapeHtml(reportId)}')">Save Decision</button>
-    `
+    <div class="stack-gap">
+      <div class="input-box"><label for="adm-rep-status">Status</label>
+        <select id="adm-rep-status"><option value="UNDER_REVIEW">UNDER_REVIEW</option><option value="RESOLVED">RESOLVED</option><option value="DISMISSED">DISMISSED</option></select>
+      </div>
+      <div class="input-box"><label for="adm-rep-notes">Internal notes</label><textarea id="adm-rep-notes" rows="2"></textarea></div>
+      <div class="input-box"><label for="adm-rep-summary">Resolution summary</label><textarea id="adm-rep-summary" rows="2"></textarea></div>
+      <button class="btn-uber primary full" onclick="submitAdminReportUpdate('${escapeHtml(reportId)}')">Save decision</button>
+    </div>`
   );
 }
 
@@ -1019,7 +1086,7 @@ async function submitAdminReportUpdate(reportId) {
       })
     });
     closeModal();
-    toast("Report updated.");
+    toast("Report updated");
     loadAdminDashboard();
   } catch (err) {
     toast(err.message);
@@ -1032,7 +1099,7 @@ async function adminVerifyUser(userId) {
       method: "POST",
       body: JSON.stringify({ reason: "Verified via admin console" })
     });
-    toast("User verified.");
+    toast("User verified");
     loadAdminDashboard();
   } catch (err) {
     toast(err.message);
@@ -1043,9 +1110,9 @@ async function adminSuspendUser(userId) {
   try {
     await apiFetch(`/api/v1/admin/users/${userId}/suspend`, {
       method: "POST",
-      body: JSON.stringify({ reason: "Suspended by campus administrator" })
+      body: JSON.stringify({ reason: "Suspended by administrator" })
     });
-    toast("User suspended.");
+    toast("User suspended");
     loadAdminDashboard();
   } catch (err) {
     toast(err.message);
@@ -1054,24 +1121,20 @@ async function adminSuspendUser(userId) {
 
 function openAddPickupModal() {
   openModal(
-    "Add Approved Public Pickup Point",
+    "New approved pickup",
     `
-    <div class="field"><label>Name</label><input id="new-pkp-name" placeholder="e.g. Campus Library Plaza"></div>
-    <div class="field"><label>Approximate Public Address</label><input id="new-pkp-addr" placeholder="Central Academic Zone"></div>
-    <div class="field-grid">
-      <div class="field"><label>Latitude</label><input id="new-pkp-lat" type="number" step="0.0001" value="20.1490"></div>
-      <div class="field"><label>Longitude</label><input id="new-pkp-lon" type="number" step="0.0001" value="85.6720"></div>
-    </div>
-    <div class="field"><label>Category</label>
-      <select id="new-pkp-cat">
-        <option value="CAMPUS_GATE">CAMPUS_GATE</option>
-        <option value="HOSTEL_HUB">HOSTEL_HUB</option>
-        <option value="TRANSIT_HUB">TRANSIT_HUB</option>
-        <option value="PUBLIC_LANDMARK">PUBLIC_LANDMARK</option>
-      </select>
-    </div>
-    <button class="btn primary full" onclick="submitNewPickup()">Save Pickup Point</button>
-    `
+    <div class="stack-gap">
+      <div class="input-box"><label for="new-pkp-name">Name</label><input id="new-pkp-name" placeholder="Campus Library Plaza"></div>
+      <div class="input-box"><label for="new-pkp-addr">Approximate address</label><input id="new-pkp-addr" placeholder="Central Academic Zone"></div>
+      <div class="two-col">
+        <div class="input-box"><label for="new-pkp-lat">Latitude</label><input id="new-pkp-lat" type="number" step="0.0001" value="20.1490"></div>
+        <div class="input-box"><label for="new-pkp-lon">Longitude</label><input id="new-pkp-lon" type="number" step="0.0001" value="85.6720"></div>
+      </div>
+      <div class="input-box"><label for="new-pkp-cat">Category</label>
+        <select id="new-pkp-cat"><option value="CAMPUS_GATE">CAMPUS_GATE</option><option value="HOSTEL_HUB">HOSTEL_HUB</option><option value="TRANSIT_HUB">TRANSIT_HUB</option><option value="PUBLIC_LANDMARK">PUBLIC_LANDMARK</option></select>
+      </div>
+      <button class="btn-uber primary full" onclick="submitNewPickup()">Save pickup point</button>
+    </div>`
   );
 }
 
@@ -1090,7 +1153,7 @@ async function submitNewPickup() {
       })
     });
     closeModal();
-    toast("Approved pickup point created.");
+    toast("Pickup point saved");
     loadAdminDashboard();
     loadApprovedPickups();
   } catch (err) {
