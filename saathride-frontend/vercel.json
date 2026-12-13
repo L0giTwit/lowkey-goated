@@ -1,0 +1,12 @@
+{
+    "rewrites": [
+        {
+            "source": "/api/:path*",
+            "destination": "https://saathride-api.onrender.com/api/:path*"
+        },
+        {
+            "source": "/health",
+            "destination": "https://saathride-api.onrender.com/health"
+        }
+    ]
+}

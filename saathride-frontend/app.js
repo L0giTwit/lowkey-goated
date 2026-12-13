@@ -23,8 +23,18 @@ const DESTINATIONS = {
   ]
 };
 
+function defaultApiBase() {
+  if (["localhost", "127.0.0.1"].includes(window.location.hostname)) {
+    return "http://localhost:8080";
+  }
+  if (window.location.protocol.startsWith("http")) {
+    return window.location.origin;
+  }
+  return "https://saathride-api.onrender.com";
+}
+
 const appState = {
-  apiBase: localStorage.getItem("saathride_api_base") || (window.location.protocol.startsWith("http") ? window.location.origin : "http://localhost:8080"),
+  apiBase: localStorage.getItem("saathride_api_base") || defaultApiBase(),
   token: localStorage.getItem("saathride_token") || "",
   user: null,
   destType: "RAILWAY_STATION",

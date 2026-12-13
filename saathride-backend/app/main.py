@@ -1,12 +1,10 @@
 """SaathRide FastAPI application entrypoint and AWS Lambda Mangum handler."""
 
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 from mangum import Mangum
 
 from app.api.v1 import (
@@ -100,6 +98,17 @@ def create_app(settings: Settings | None = None, table=None) -> FastAPI:  # type
             },
         )
 
+    @application.get("/", tags=["Health"])
+    def root() -> dict[str, str]:
+        return {
+            "service": cfg.app_name,
+            "version": cfg.app_version,
+            "status": "running",
+            "docs": "/docs",
+            "health": "/health",
+            "api_prefix": cfg.api_prefix,
+        }
+
     @application.get("/health", response_model=HealthResponse, tags=["Health"])
     def health_check() -> HealthResponse:
         return HealthResponse(
@@ -123,15 +132,6 @@ def create_app(settings: Settings | None = None, table=None) -> FastAPI:  # type
     application.include_router(trips.router, prefix=prefix)
     application.include_router(reports.router, prefix=prefix)
     application.include_router(admin.router, prefix=prefix)
-
-    # Serve saathride-frontend at "/" when present (local dev & single-service Render deploy)
-    for candidate in (
-        Path(__file__).resolve().parents[2] / "saathride-frontend",
-        Path(__file__).resolve().parents[1] / "saathride-frontend",
-    ):
-        if candidate.is_dir():
-            application.mount("/", StaticFiles(directory=str(candidate), html=True), name="frontend")
-            break
 
     return application
 

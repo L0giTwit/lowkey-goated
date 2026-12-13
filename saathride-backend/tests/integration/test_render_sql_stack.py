@@ -48,12 +48,11 @@ def test_render_sql_stack_end_to_end_workflow(tmp_path):
     app = create_app(settings=cfg)
 
     with TestClient(app) as tc:
-        # 1. Health reports SQL + builtin mode, and "/" serves the frontend UI
-        ui_resp = tc.get("/")
-        assert ui_resp.status_code == 200
-        assert "SaathRide" in ui_resp.text
-        assert tc.get("/styles.css").status_code == 200
-        assert tc.get("/app.js").status_code == 200
+        # 1. Root & health report SQL + builtin API-only mode (no frontend HTML served)
+        root_resp = tc.get("/")
+        assert root_resp.status_code == 200
+        assert root_resp.json()["docs"] == "/docs"
+        assert root_resp.json()["health"] == "/health"
 
         health = tc.get("/health")
         assert health.status_code == 200
