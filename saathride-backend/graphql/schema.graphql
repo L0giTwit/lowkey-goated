@@ -1,0 +1,53 @@
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
+
+type BoardEvent @aws_iam @aws_cognito_user_pools {
+  universityId: ID!
+  eventType: String!
+  destinationId: String!
+  departureDate: String!
+  payloadJson: AWSJSON!
+  publishedAt: AWSDateTime!
+}
+
+type GroupEvent @aws_iam @aws_cognito_user_pools {
+  groupId: ID!
+  universityId: ID!
+  eventType: String!
+  payloadJson: AWSJSON!
+  publishedAt: AWSDateTime!
+}
+
+type Query {
+  health: String @aws_cognito_user_pools
+}
+
+type Mutation {
+  publishBoardEvent(
+    universityId: ID!
+    eventType: String!
+    destinationId: String!
+    departureDate: String!
+    payloadJson: AWSJSON!
+  ): BoardEvent @aws_iam
+
+  publishGroupEvent(
+    groupId: ID!
+    universityId: ID!
+    eventType: String!
+    payloadJson: AWSJSON!
+  ): GroupEvent @aws_iam
+}
+
+type Subscription {
+  onBoardEvent(universityId: ID!): BoardEvent
+    @aws_subscribe(mutations: ["publishBoardEvent"])
+    @aws_cognito_user_pools
+
+  onGroupEvent(groupId: ID!): GroupEvent
+    @aws_subscribe(mutations: ["publishGroupEvent"])
+    @aws_cognito_user_pools
+}

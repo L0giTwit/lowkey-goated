@@ -1,0 +1,61 @@
+{
+  "Comment": "SaathRide Safety Report Handling Workflow (AWS CodeQuest Track 3)",
+  "StartAt": "AcknowledgeReporter",
+  "States": {
+    "AcknowledgeReporter": {
+      "Type": "Task",
+      "Resource": "${ReportWorkflowLambdaArn}",
+      "Parameters": {
+        "action": "ACKNOWLEDGE_REPORTER",
+        "report_id.$": "$.report_id",
+        "university_id.$": "$.university_id",
+        "category.$": "$.category"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["States.TaskFailed"],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Next": "WaitForAdminReview"
+    },
+    "WaitForAdminReview": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "TimeoutSeconds": 2592000,
+      "Parameters": {
+        "FunctionName": "${ReportWorkflowLambdaArn}",
+        "Payload": {
+          "action": "NOTIFY_ADMIN",
+          "report_id.$": "$.report_id",
+          "university_id.$": "$.university_id",
+          "category.$": "$.category",
+          "task_token.$": "$$.Task.Token"
+        }
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["States.TaskFailed"],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Next": "CloseWorkflow"
+    },
+    "CloseWorkflow": {
+      "Type": "Task",
+      "Resource": "${ReportWorkflowLambdaArn}",
+      "Parameters": {
+        "action": "CLOSE_WORKFLOW",
+        "report_id.$": "$.report_id",
+        "final_status.$": "$.final_status",
+        "reviewed_by.$": "$.reviewed_by",
+        "resolution_summary.$": "$.resolution_summary"
+      },
+      "End": true
+    }
+  }
+}

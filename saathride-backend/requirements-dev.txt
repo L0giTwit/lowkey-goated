@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest>=8.3.4,<9.0.0
+pytest-asyncio>=0.25.0,<1.0.0
+moto[dynamodb,cognitoidp,location,scheduler,ses,sqs,stepfunctions,cloudwatch]>=5.0.24,<6.0.0
+ruff>=0.8.4,<1.0.0
