@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101b2d">
+  <title>SaathRide — Same route. Shared journey.</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" onclick="showView('home'); return false;">
+      <span class="brandmark">↗</span>
+      <span>saathride<small>SAME ROUTE · SHARED JOURNEY</small></span>
+    </a>
+    <nav class="nav">
+      <button class="active" data-view="home" onclick="showView('home')">Plan &amp; Match</button>
+      <button data-view="board" onclick="showView('board')">Travel Board</button>
+      <button data-view="groups" onclick="showView('groups')">Groups &amp; Pickups</button>
+      <button data-view="trips" onclick="showView('trips')">Trips &amp; Safety</button>
+      <button class="admin-link hidden" id="nav-admin-btn" data-view="admin" onclick="showView('admin')">Admin</button>
+      <button class="auth-chip" id="nav-auth-btn" onclick="openAuthModal()">Sign in</button>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <!-- HOME: PLAN & MATCH -->
+    <section id="view-home" class="view active">
+      <div class="hero">
+        <div>
+          <div class="eyebrow">CAMPUS SHARED RIDE COORDINATION</div>
+          <h1>Same route.<br><span style="color:var(--lime)">Shared journey.</span></h1>
+          <p>
+            Verified university students, staff, and faculty heading to the same railway station or airport can publish travel plans, discover route-compatible co-travellers, agree on a safe public pickup point, and keep a digital trip record.
+          </p>
+          <div class="hero-actions">
+            <button class="btn primary" onclick="document.getElementById('plan-panel').scrollIntoView({behavior:'smooth'})">Publish Travel Plan →</button>
+            <button class="btn outline" style="background:#ffffff14;color:#fff;border-color:#ffffff33" onclick="showView('board')">View Term-Break Board</button>
+          </div>
+        </div>
+        <div class="hero-art">
+          <div class="orbit">
+            <div class="scooter">🚆</div>
+            <div class="float-tag tag-a">● Campus Verified</div>
+            <div class="float-tag tag-b">Route Corridor Matching</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <section class="panel" id="plan-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Where are you heading?</h2>
+              <div class="muted">Publish a travel plan or search compatible co-travellers</div>
+            </div>
+            <span class="pill lime" id="backend-status-pill">● CONNECTING</span>
+          </div>
+
+          <div class="tabs">
+            <button class="active" id="dest-tab-rly" onclick="setDestType('RAILWAY_STATION')">Railway Station</button>
+            <button id="dest-tab-air" onclick="setDestType('AIRPORT')">Airport</button>
+          </div>
+
+          <div class="field">
+            <label for="post-origin">Campus Origin Area</label>
+            <select id="post-origin"></select>
+          </div>
+
+          <div class="field">
+            <label for="post-dest">Destination Hub</label>
+            <select id="post-dest"></select>
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label for="post-date">Departure Date</label>
+              <input type="date" id="post-date">
+            </div>
+            <div class="field">
+              <label for="post-travellers">Travellers</label>
+              <select id="post-travellers">
+                <option value="1">1 traveller</option>
+                <option value="2">2 travellers</option>
+                <option value="3">3 travellers</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label for="post-win-start">Window Start</label>
+              <input type="time" id="post-win-start" value="06:00">
+            </div>
+            <div class="field">
+              <label for="post-win-end">Window End</label>
+              <input type="time" id="post-win-end" value="07:30">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="post-pickup-pref">Preferred Pickup Area</label>
+            <input id="post-pickup-pref" value="University Main Gate" placeholder="e.g. University Main Gate">
+          </div>
+
+          <div class="field">
+            <label for="post-notes">Optional Notes (luggage, flexibility)</label>
+            <input id="post-notes" placeholder="e.g. 1 cabin bag, flexible by 15 mins">
+          </div>
+
+          <div class="btn-row">
+            <button class="btn primary" style="flex:1" onclick="publishTravelPost()">Publish &amp; Find Matches →</button>
+            <button class="btn dark" onclick="searchMatchesOnly()">Preview Matches</button>
+          </div>
+          <p class="muted" style="margin:12px 0 0">
+            SaathRide coordinates passenger groups only — no payments, wallets, or commercial cab booking.
+          </p>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Compatible Travellers</h2>
+              <div class="muted" id="matches-sub">Publish a plan or click Preview Matches to score route compatibility</div>
+            </div>
+            <span class="pill" id="matches-count-pill">0 MATCHES</span>
+          </div>
+          <div id="match-results" class="vehicle-list">
+            <div class="notice">
+              Sign in with a verified university account (or choose a demo campus account), then search for route-compatible co-travellers heading to the same station or airport.
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="section">
+        <div class="section-title">
+          <div>
+            <h2>Built for Campus Term-Break Coordination</h2>
+            <div class="muted">Privacy-first, explainable, and verified by university domain.</div>
+          </div>
+        </div>
+        <div class="cards3">
+          <article class="mini">
+            <div class="big">🎓</div>
+            <h3>Verified Campus Access</h3>
+            <p>Only verified students, staff, and faculty with approved university email domains can join or coordinate rides.</p>
+          </article>
+          <article class="mini">
+            <div class="big">🧭</div>
+            <h3>Explainable Route Matching</h3>
+            <p>Scores road-corridor similarity (40%), departure window overlap (30%), and walking accessibility to public pickup hubs (30%).</p>
+          </article>
+          <article class="mini">
+            <div class="big">📍</div>
+            <h3>Common Pickup Consensus</h3>
+            <p>Groups vote on admin-approved public campus landmarks before confirming a shared trip record.</p>
+          </article>
+        </div>
+      </div>
+
+      <div class="driver-banner">
+        <div>
+          <h2>Travelling during semester break?</h2>
+          <p>Explore all grouped departures on the Term-Break Travel Board without exposing residential addresses.</p>
+        </div>
+        <button class="btn dark" onclick="showView('board')">Open Travel Board →</button>
+      </div>
+    </section>
+
+    <!-- TERM-BREAK TRAVEL BOARD -->
+    <section id="view-board" class="view">
+      <div class="view-title">
+        <div>
+          <h1>Term-Break Travel Board</h1>
+          <p>Browse departures grouped by destination, date, and time window.</p>
+        </div>
+        <button class="btn outline" onclick="loadBoard()">↻ Refresh Board</button>
+      </div>
+
+      <section class="panel" style="margin-bottom:18px">
+        <div class="field-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+          <div class="field">
+            <label for="board-date">Departure Date</label>
+            <input type="date" id="board-date">
+          </div>
+          <div class="field">
+            <label for="board-dest-type">Destination Type</label>
+            <select id="board-dest-type">
+              <option value="">All Destinations</option>
+              <option value="RAILWAY_STATION">Railway Station</option>
+              <option value="AIRPORT">Airport</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="board-window">Time Bucket</label>
+            <select id="board-window">
+              <option value="">All Windows</option>
+              <option value="EARLY_MORNING">Early Morning (00–07)</option>
+              <option value="MORNING">Morning (07–12)</option>
+              <option value="AFTERNOON">Afternoon (12–17)</option>
+              <option value="EVENING">Evening (17–21)</option>
+              <option value="NIGHT">Night (21–24)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="board-dest-filter">Search Destination</label>
+            <input id="board-dest-filter" placeholder="e.g. Railway or Airport">
+          </div>
+        </div>
+        <button class="btn dark" onclick="loadBoard()">Apply Filters</button>
+      </section>
+
+      <div id="board-container">
+        <div class="notice">Sign in to load your university's Term-Break Travel Board.</div>
+      </div>
+    </section>
+
+    <!-- GROUPS & PICKUP CONFIRMATION -->
+    <section id="view-groups" class="view">
+      <div class="view-title">
+        <div>
+          <h1>Groups &amp; Pickup Confirmation</h1>
+          <p>Manage your travel posts, shared ride groups, join requests, and pickup voting.</p>
+        </div>
+        <button class="btn outline" onclick="loadGroupsAndPosts()">↻ Refresh</button>
+      </div>
+
+      <div class="grid">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>My Travel Posts</h2>
+              <div class="muted">Publish, match, form groups, or cancel</div>
+            </div>
+          </div>
+          <div id="my-posts-list"><div class="notice">Sign in to view your travel posts.</div></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>My Join Requests</h2>
+              <div class="muted">Track membership requests you submitted</div>
+            </div>
+          </div>
+          <div id="my-join-requests-list"><div class="notice">No join requests yet.</div></div>
+        </section>
+      </div>
+
+      <section class="panel section">
+        <div class="panel-head">
+          <div>
+            <h2>My Shared Ride Groups</h2>
+            <div class="muted">Review members, accept/reject requests, propose &amp; vote on public pickup points</div>
+          </div>
+          <span class="pill green">CONSENSUS WORKFLOW</span>
+        </div>
+        <div id="my-groups-list"><div class="notice">Sign in to manage your shared ride groups.</div></div>
+      </section>
+    </section>
+
+    <!-- TRIPS & SAFETY REPORTING -->
+    <section id="view-trips" class="view">
+      <div class="view-title">
+        <div>
+          <h1>Digital Trips &amp; Safety</h1>
+          <p>Confirm departure or completion on confirmed groups and submit confidential safety reports.</p>
+        </div>
+        <button class="btn outline" onclick="loadTripsAndReports()">↻ Refresh</button>
+      </div>
+
+      <div class="grid">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>My Digital Trip Records</h2>
+              <div class="muted">Created automatically when a group confirms its pickup point</div>
+            </div>
+          </div>
+          <div id="my-trips-list"><div class="notice">Sign in to view your trip records.</div></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Safety &amp; Reporting</h2>
+              <div class="muted">Confidentially report concerns for campus admin review</div>
+            </div>
+          </div>
+          <div class="sos">
+            <div>
+              <strong>Emergency assistance</strong>
+              <p>If you are in an immediate emergency in India, call <b>112</b> or campus security.</p>
+            </div>
+            <button class="btn danger" onclick="showEmergencyModal()">Emergency Info</button>
+          </div>
+
+          <div class="field" style="margin-top:16px">
+            <label for="report-category">Report Category</label>
+            <select id="report-category">
+              <option value="UNSAFE_PICKUP_POINT">Unsafe pickup point</option>
+              <option value="INAPPROPRIATE_BEHAVIOUR">Inappropriate behaviour</option>
+              <option value="HARASSMENT">Harassment</option>
+              <option value="SUSPICIOUS_TRAVEL_POST">Suspicious travel post</option>
+              <option value="FAKE_IDENTITY">Fake identity</option>
+              <option value="MISCONDUCT">Misconduct</option>
+              <option value="OTHER_SAFETY_CONCERN">Other safety concern</option>
+            </select>
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label for="report-group-id">Group ID (optional)</label>
+              <input id="report-group-id" placeholder="e.g. grp-...">
+            </div>
+            <div class="field">
+              <label for="report-trip-id">Trip ID (optional)</label>
+              <input id="report-trip-id" placeholder="e.g. trip-...">
+            </div>
+          </div>
+          <div class="field">
+            <label for="report-description">Details (min 10 characters)</label>
+            <textarea id="report-description" rows="3" placeholder="Describe the safety issue clearly for confidential admin review"></textarea>
+          </div>
+          <button class="btn dark full" onclick="submitReport()">Submit Confidential Report</button>
+
+          <div style="margin-top:18px">
+            <h3 style="margin:0 0 8px;font-size:14px">My Submitted Reports</h3>
+            <div id="my-reports-list"><div class="notice">No reports submitted.</div></div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ADMIN OPERATIONS -->
+    <section id="view-admin" class="view">
+      <div class="view-title">
+        <div>
+          <h1>Campus Admin Operations</h1>
+          <p>Review safety reports, verify/suspend campus accounts, and manage approved pickup locations.</p>
+        </div>
+        <button class="btn outline" onclick="loadAdminDashboard()">↻ Refresh Console</button>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat"><div class="k">Campus Users</div><strong id="adm-users">0</strong></div>
+        <div class="stat"><div class="k">Active Groups</div><strong id="adm-groups">0</strong></div>
+        <div class="stat"><div class="k">Open / Review Reports</div><strong id="adm-reports">0</strong></div>
+        <div class="stat"><div class="k">Approved Pickups</div><strong id="adm-pickups">0</strong></div>
+      </div>
+
+      <section class="panel">
+        <div class="tabs">
+          <button class="active" onclick="setAdminTab('reports', this)">Reports</button>
+          <button onclick="setAdminTab('users', this)">Users</button>
+          <button onclick="setAdminTab('pickups', this)">Approved Pickup Points</button>
+        </div>
+        <div id="admin-tab-body" class="table-wrap">
+          <div class="notice">Sign in with an ADMIN account to load platform data.</div>
+        </div>
+      </section>
+    </section>
+
+    <footer>
+      © 2026 SaathRide · Same route. Shared journey. <br>
+      University-only shared ride coordination platform · Powered by FastAPI, PostgreSQL/DynamoDB &amp; Render.
+    </footer>
+  </main>
+
+  <!-- MODAL -->
+  <div id="modal" class="modal hidden" onclick="if(event.target===this)closeModal()">
+    <div class="modalbox">
+      <div class="modalhead">
+        <h2 id="modal-title">Details</h2>
+        <button class="close" onclick="closeModal()">×</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

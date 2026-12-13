@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101b2d">
+<title>Saathi Ride — Move Together</title>
+<style>
+:root{--navy:#101b2d;--navy2:#17263d;--ink:#182235;--muted:#718096;--line:#e7ebf1;--bg:#f4f6fa;--white:#fff;--lime:#c7f36b;--lime2:#a9e843;--blue:#3478f6;--red:#ef5261;--green:#1d9b70;--shadow:0 18px 55px rgba(22,37,61,.09);--radius:22px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}.hidden{display:none!important}
+.topbar{height:76px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100% - 1220px)/2));position:sticky;top:0;z-index:20;box-shadow:0 5px 24px #101b2d22}
+.brand{display:flex;align-items:center;gap:11px;font-weight:900;font-size:22px;letter-spacing:-.8px}.brandmark{width:38px;height:38px;border-radius:13px;background:var(--lime);display:grid;place-items:center;color:var(--navy);font-size:22px}.brand small{display:block;font-size:10px;color:#aab7ca;font-weight:600;letter-spacing:1.8px;margin-top:1px}
+.nav{display:flex;align-items:center;gap:8px}.nav button{border:0;background:transparent;color:#d7dfeb;padding:11px 14px;border-radius:12px;font-weight:650}.nav button.active,.nav button:hover{background:#ffffff16;color:var(--lime)}.nav .admin-link{border:1px solid #ffffff35}
+.wrap{max-width:1220px;margin:auto;padding:28px 22px 70px}.hero{background:linear-gradient(115deg,#14233a 0%,#213d5a 65%,#31556b 100%);color:#fff;border-radius:30px;padding:42px 44px;display:grid;grid-template-columns:1.1fr .9fr;gap:30px;overflow:hidden;position:relative;box-shadow:var(--shadow)}
+.hero:after{content:"";position:absolute;width:380px;height:380px;border:1px solid #ffffff18;border-radius:50%;right:8%;top:-160px;box-shadow:0 0 0 45px #ffffff08,0 0 0 90px #ffffff06}
+.eyebrow{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--lime);font-weight:800}.hero h1{font-size:clamp(36px,5vw,58px);line-height:1.02;letter-spacing:-2.5px;margin:13px 0}.hero p{color:#c4d0df;line-height:1.65;max-width:510px}.hero-art{position:relative;z-index:1;min-height:190px;display:grid;place-items:center}.orbit{width:220px;height:220px;border:1px dashed #ffffff50;border-radius:50%;display:grid;place-items:center;position:relative}.orbit:before,.orbit:after{content:"";position:absolute;border:1px solid #ffffff25;border-radius:50%;inset:24px}.orbit:after{inset:52px}.scooter{font-size:88px;filter:drop-shadow(0 15px 10px #0005)}.float-tag{position:absolute;background:#fff;color:var(--ink);padding:10px 14px;border-radius:13px;font-size:12px;font-weight:800;box-shadow:var(--shadow)}.tag-a{top:20px;right:-12px}.tag-b{bottom:20px;left:-25px}
+.grid{display:grid;grid-template-columns:1.05fr .95fr;gap:22px;margin-top:22px}.panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:0 6px 25px #18223508}.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px}.panel h2{font-size:20px;margin:0 0 5px;letter-spacing:-.5px}.muted{color:var(--muted);font-size:13px}.pill{display:inline-flex;align-items:center;gap:6px;background:#f0f4f8;color:#536176;border-radius:99px;padding:7px 11px;font-size:11px;font-weight:800}.pill.green{background:#e6f8ef;color:#13865d}.pill.lime{background:#f2fbdc;color:#527b13}.pill.red{background:#fff0f1;color:#cf3e4c}
+.tabs{display:flex;background:#f2f4f8;padding:5px;border-radius:13px;gap:4px;margin-bottom:18px}.tabs button{flex:1;border:0;background:transparent;padding:11px 9px;border-radius:10px;color:#718096;font-size:13px;font-weight:800}.tabs button.active{background:#fff;color:var(--navy);box-shadow:0 2px 9px #17263d12}
+.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{margin-bottom:13px}.field label{display:block;font-size:11px;font-weight:800;color:#64748b;margin:0 0 7px;text-transform:uppercase;letter-spacing:.6px}.field input,.field select,.field textarea{width:100%;border:1px solid #dfe5ed;background:#fbfcfe;padding:13px 14px;border-radius:12px;outline:none;color:var(--ink);min-width:0}.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px #3478f61a}
+.btn{border:0;border-radius:12px;padding:13px 18px;font-weight:850;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:.18s}.btn:hover{transform:translateY(-1px)}.primary{background:var(--lime);color:#172333}.primary:hover{background:var(--lime2)}.dark{background:var(--navy);color:#fff}.outline{background:#fff;border:1px solid var(--line);color:var(--ink)}.danger{background:#fff0f1;color:#d33d4d}.blue{background:var(--blue);color:#fff}.full{width:100%}
+.vehicle-list{display:grid;gap:10px}.vehicle{border:1px solid var(--line);border-radius:15px;padding:13px;display:grid;grid-template-columns:54px 1fr auto;gap:12px;align-items:center;cursor:pointer;transition:.18s}.vehicle:hover,.vehicle.selected{border-color:#9bcf40;background:#fbfff2;box-shadow:0 0 0 2px #c7f36b35}.vehicle-icon{width:52px;height:52px;background:#f1f4f8;border-radius:14px;display:grid;place-items:center;font-size:27px}.vehicle h3{font-size:14px;margin:0 0 4px}.vehicle .meta{font-size:11px;color:var(--muted)}.vehicle .eta{font-size:10px;color:var(--muted);text-align:right;margin-top:4px}
+.mapbox{height:265px;border-radius:17px;background:#eaf0f3;position:relative;overflow:hidden;border:1px solid #e2e9ed}.mapbox svg{width:100%;height:100%}.map-label{position:absolute;left:13px;top:12px;background:#fff;padding:8px 11px;border-radius:10px;font-size:11px;font-weight:800;box-shadow:0 4px 14px #15223815}.map-foot{font-size:11px;color:var(--muted);margin-top:9px}
+.section{margin-top:25px}.section-title{display:flex;justify-content:space-between;align-items:end;margin-bottom:14px}.section-title h2{margin:0;font-size:23px;letter-spacing:-.7px}.cards3{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}.mini{background:#fff;border:1px solid var(--line);border-radius:18px;padding:19px}.mini .big{font-size:27px;margin-bottom:10px}.mini h3{font-size:14px;margin:0 0 6px}.mini p{font-size:12px;color:var(--muted);line-height:1.55;margin:0}
+.driver-banner{background:var(--lime);border-radius:24px;padding:25px 28px;display:flex;justify-content:space-between;align-items:center;gap:18px;margin-top:22px}.driver-banner h2{margin:0 0 6px;font-size:22px}.driver-banner p{margin:0;color:#53652d;font-size:13px}
+.view{display:none}.view.active{display:block}.view-title{margin:8px 0 20px}.view-title h1{font-size:32px;letter-spacing:-1px;margin:0 0 6px}.view-title p{color:var(--muted);margin:0;font-size:14px}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-bottom:20px}.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:17px}.stat .k{font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase}.stat strong{display:block;font-size:25px;margin-top:8px}.stat small{color:var(--green);font-size:11px}
+.ride-card{display:flex;align-items:center;gap:15px;padding:16px 0;border-bottom:1px solid var(--line)}.ride-card:last-child{border:0}.avatar{width:46px;height:46px;border-radius:50%;background:#eaf0fb;display:grid;place-items:center;font-weight:900;color:#315a9c}.ride-info{flex:1;min-width:0}.ride-info strong{font-size:14px}.ride-info p{font-size:12px;color:var(--muted);margin:4px 0 0}.ride-actions{display:flex;gap:7px;flex-wrap:wrap}.ride-actions .btn{padding:9px 12px;font-size:11px}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:left;padding:13px 11px;border-bottom:1px solid var(--line);font-size:12px}th{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.7px;background:#fafbfd}td{font-weight:600}
+.notice{padding:12px 14px;border-radius:12px;background:#f3f7ff;color:#49638b;font-size:12px;line-height:1.5;margin:12px 0}.notice.warn{background:#fff7e8;color:#96631b}.notice.success{background:#e9f9f0;color:#16734f}
+.status-track{display:flex;align-items:center;gap:5px;margin:18px 0}.step{flex:1;text-align:center;font-size:10px;color:#98a3b3}.step:before{content:"";display:block;height:5px;border-radius:9px;background:#e5eaf0;margin-bottom:8px}.step.done{color:#16845d;font-weight:800}.step.done:before{background:var(--lime2)}
+.sos{background:#fff0f1;border:1px solid #ffd5da;border-radius:16px;padding:16px;display:flex;align-items:center;justify-content:space-between;gap:12px}.sos strong{color:#c53646}.sos p{font-size:11px;color:#9d6269;margin:4px 0 0}
+footer{text-align:center;color:#8b96a6;font-size:11px;padding:30px 15px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);background:var(--navy);color:#fff;padding:13px 18px;border-radius:12px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.25s;z-index:50;font-size:13px}.toast.show{opacity:1;transform:translate(-50%,0)}
+.modal{position:fixed;inset:0;background:#101b2dcc;z-index:40;display:grid;place-items:center;padding:18px}.modalbox{width:min(520px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:22px;padding:24px;box-shadow:0 30px 80px #0005}.modalhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}.modalhead h2{margin:0;font-size:20px}.close{border:0;background:#f1f3f6;border-radius:50%;width:34px;height:34px;font-size:18px}
+@media(max-width:850px){.hero{grid-template-columns:1fr;padding:30px}.hero-art{display:none}.grid{grid-template-columns:1fr}.stat-grid{grid-template-columns:repeat(2,1fr)}.cards3{grid-template-columns:1fr 1fr}.nav button{padding:9px 10px;font-size:12px}}
+@media(max-width:560px){.topbar{height:auto;min-height:68px;padding:12px 15px;align-items:flex-start;gap:10px;flex-direction:column}.nav{width:100%;overflow:auto}.nav button{white-space:nowrap}.wrap{padding:17px 13px 50px}.hero{padding:26px 22px;border-radius:22px}.hero h1{font-size:39px}.panel{padding:18px}.field-grid{grid-template-columns:1fr}.cards3{grid-template-columns:1fr}.driver-banner{align-items:flex-start;flex-direction:column}.ride-card{align-items:flex-start;flex-wrap:wrap}.ride-actions{width:100%;padding-left:60px}.stat-grid{gap:8px}.stat{padding:13px}.stat strong{font-size:21px}.section-title h2{font-size:20px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+ <a class="brand" href="#" onclick="showView('home')"><span class="brandmark">↗</span><span>saathi ride<small>MOVE TOGETHER</small></span></a>
+ <nav class="nav">
+  <button class="active" data-view="home" onclick="showView('home')">Book a ride</button>
+  <button data-view="driver" onclick="showView('driver')">Drive with us</button>
+  <button data-view="myrides" onclick="showView('myrides')">My rides</button>
+  <button class="admin-link" onclick="showView('admin')">Admin</button>
+ </nav>
+</header>
+<main class="wrap">
+<section id="view-home" class="view active">
+ <div class="hero">
+  <div><div class="eyebrow">KIIT • BHUBANESWAR • ODISHA</div><h1>Your city.<br><span style="color:var(--lime)">Your Saathi.</span></h1><p>Everyday rides made simpler. Find a bus or e-vehicle and get moving with a ride that fits your day.</p><button class="btn primary" onclick="document.getElementById('booking-panel').scrollIntoView({behavior:'smooth'})">Book your ride <span>→</span></button></div>
+  <div class="hero-art"><div class="orbit"><div class="scooter">🛵</div><div class="float-tag tag-a">● Drivers nearby</div><div class="float-tag tag-b">Quick • Easy • Local</div></div></div>
+ </div>
+ <div class="grid">
+  <section class="panel" id="booking-panel">
+   <div class="panel-head"><div><h2>Where are you going?</h2><div class="muted">Choose your pickup and destination</div></div><span class="pill lime">● LIVE DEMO</span></div>
+   <div class="tabs"><button class="active" id="campus-tab" onclick="setBookingMode('campus')">KIIT campus</button><button id="city-tab" onclick="setBookingMode('city')">City locations</button></div>
+   <div class="field"><label for="pickup">Pickup location</label><select id="pickup"></select></div>
+   <div class="field"><label for="drop">Drop location</label><select id="drop"></select></div>
+   <div class="field-grid"><div class="field"><label for="when">When</label><select id="when"><option value="now">Ride now</option><option value="later">Schedule for later</option></select></div><div class="field"><label for="passengers">Passengers</label><select id="passengers"><option>1</option><option>2</option><option>3</option><option>4</option></select></div></div>
+   <div id="schedule-field" class="field hidden"><label for="schedule-time">Pickup date & time</label><input type="datetime-local" id="schedule-time"></div>
+   <button class="btn dark full" onclick="findVehicles()">Find available rides <span>→</span></button>
+   <p class="muted" style="margin:12px 0 0">Arrival times are estimates for this prototype.</p>
+  </section>
+  <section class="panel">
+   <div class="panel-head"><div><h2>Choose your ride</h2><div class="muted" id="results-sub">Your ride options will appear here</div></div><span class="pill">2 OPTIONS</span></div>
+   <div id="vehicle-results" class="vehicle-list">
+    <div class="notice">Enter your pickup and drop locations, then tap <b>Find available rides</b> to compare available ride modes.</div>
+   </div>
+   <div id="book-selected" class="hidden" style="margin-top:15px"><button class="btn primary full" onclick="bookSelected()">Confirm booking <span>→</span></button></div>
+  </section>
+ </div>
+ <div class="section">
+  <div class="section-title"><div><h2>Made for every kind of trip</h2><div class="muted">Pick the ride that works for you.</div></div></div>
+  <div class="cards3">
+   <article class="mini"><div class="big">🚌</div><h3>Bus</h3><p>Convenient shared transport for campus and city travel.</p></article>
+   <article class="mini"><div class="big">🛺</div><h3>E-Vehicle</h3><p>Quick, convenient electric rides for everyday journeys.</p></article>
+  </div>
+ </div>
+ <div class="driver-banner"><div><h2>Have a vehicle? Drive with Saathi.</h2><p>Join Saathi as a driver, publish your availability and manage ride requests.</p></div><button class="btn dark" onclick="showView('driver')">Become a driver →</button></div>
+</section>
+
+<section id="view-driver" class="view">
+ <div class="view-title"><h1>Driver partner hub</h1><p>Set up your profile, manage availability and handle ride requests.</p></div>
+ <div class="stat-grid"><div class="stat"><div class="k">Today's trips</div><strong id="d-trips">0</strong><small>Demo activity</small></div><div class="stat"><div class="k">Rating</div><strong>4.8 ★</strong><small>Sample rating</small></div><div class="stat"><div class="k">Driver status</div><strong id="d-online">Offline</strong><small>Control your availability</small></div></div>
+ <div class="grid">
+  <section class="panel"><div class="panel-head"><div><h2>Driver profile & vehicle</h2><div class="muted">Complete your details to publish rides</div></div><span class="pill green">PARTNER</span></div>
+   <div class="field-grid"><div class="field"><label>Full name</label><input id="driver-name" placeholder="Your full name"></div><div class="field"><label>Phone number</label><input id="driver-phone" placeholder="10-digit mobile" inputmode="numeric"></div></div>
+   <div class="field-grid"><div class="field"><label>Vehicle type</label><select id="driver-type"><option value="Bus">Bus</option><option value="E Vehicle">E Vehicle</option></select></div><div class="field"><label>Vehicle number</label><input id="driver-plate" placeholder="OD 02 AB 1234"></div></div>
+   <div class="field-grid"><div class="field"><label>Vehicle model</label><input id="driver-model" placeholder="e.g. Honda Activa"></div><div class="field"><label>Seats available</label><select id="driver-seats"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div></div>
+   <button class="btn dark full" onclick="saveDriver()">Save driver profile</button>
+   <div class="notice warn">Prototype note: profile and verification indicators are local demo data. Identity, licence and vehicle documents must be verified by a real operator before launch.</div>
+   <button class="btn primary full" id="online-toggle" onclick="toggleOnline()">Go online</button>
+  </section>
+  <section class="panel"><div class="panel-head"><div><h2>Publish a ride</h2><div class="muted">Offer a trip to nearby passengers</div></div></div>
+   <div class="field"><label>Starting point</label><select id="ride-from"></select></div><div class="field"><label>Destination</label><select id="ride-to"></select></div>
+   <div class="field"><label>Departure</label><input type="datetime-local" id="ride-time"></div>
+   <div class="field-grid"><div class="field"><label>Available seats</label><select id="ride-seats"><option>1</option><option>2</option><option>3</option><option>4</option></select></div><div class="field"><label>Ride type</label><select id="ride-kind"><option>Shared</option><option>Private</option></select></div></div>
+   <button class="btn primary full" onclick="publishRide()">Publish ride</button>
+   <div class="notice">Your published rides will appear in the driver dashboard and available ride listings.</div>
+  </section>
+ </div>
+ <div class="section panel"><div class="panel-head"><div><h2>Ride requests & active trips</h2><div class="muted">Accept, decline or update the ride status.</div></div><span class="pill">DRIVER CONSOLE</span></div><div id="driver-requests"></div></div>
+</section>
+
+<section id="view-myrides" class="view">
+ <div class="view-title"><h1>Your rides</h1><p>Booking history, current trip status and ride details.</p></div>
+ <div class="grid">
+  <section class="panel"><div class="panel-head"><div><h2>My bookings</h2><div class="muted">Passenger booking activity on this device</div></div></div><div id="my-bookings"><div class="notice">No bookings yet. Find a ride from the home screen to get started.</div></div></section>
+  <section class="panel"><div class="panel-head"><div><h2>Trip safety</h2><div class="muted">Keep your journey details handy</div></div></div>
+   <div class="sos"><div><strong>Emergency assistance</strong><p>Use this demo SOS to display your emergency options.</p></div><button class="btn danger" onclick="triggerSOS()">SOS</button></div>
+   <div class="field" style="margin-top:17px"><label>Emergency contact</label><input id="emergency-contact" placeholder="Name and phone number"></div><button class="btn outline full" onclick="saveEmergency()">Save emergency contact</button>
+   <div class="field" style="margin-top:18px"><label>Report an issue</label><select id="complaint-type"><option>Driver behaviour</option><option>Vehicle condition</option><option>Safety concern</option><option>Other</option></select><textarea id="complaint-text" rows="3" placeholder="Describe your concern"></textarea></div><button class="btn dark full" onclick="submitComplaint()">Submit report</button>
+  </section>
+ </div>
+</section>
+
+<section id="view-admin" class="view">
+ <div class="view-title"><h1>Operations dashboard</h1><p>Manage Saathi Ride prototype data and platform activity.</p></div>
+ <section class="panel" id="admin-login"><div style="max-width:420px;margin:auto"><h2>Developer access</h2><p class="muted">Sign in to view the local admin console.</p><div class="field"><label>Developer password</label><input type="password" id="admin-password" placeholder="Enter developer password"></div><button class="btn dark full" onclick="adminLogin()">Enter developer mode</button><p class="muted">Demo password: <b>saathi-dev</b>. This browser-only password is not secure for production.</p><p class="err" id="admin-error" style="color:var(--red)"></p></div></section>
+ <div id="admin-console" class="hidden">
+  <div class="stat-grid"><div class="stat"><div class="k">Users</div><strong id="a-users">0</strong></div><div class="stat"><div class="k">Published rides</div><strong id="a-rides">0</strong></div><div class="stat"><div class="k">Bookings</div><strong id="a-bookings">0</strong></div><div class="stat"><div class="k">Reports</div><strong id="a-reports">0</strong></div></div>
+  <section class="panel"><div class="panel-head"><div><h2>Platform management</h2><div class="muted">Review users, rides, bookings and reports.</div></div><button class="btn outline" onclick="adminLogout()">Lock console</button></div>
+   <div class="tabs"><button class="active" onclick="adminTab('rides',this)">Rides</button><button onclick="adminTab('bookings',this)">Bookings</button><button onclick="adminTab('drivers',this)">Drivers</button><button onclick="adminTab('reports',this)">Reports</button></div>
+   <div id="admin-table" class="table-wrap"></div>
+  </section>
+  
+ </div>
+</section>
+<footer>© 2026 Saathi Ride · Move together, arrive better. <br>Prototype experience — connect a secure backend and verified map/dispatch services before public launch.</footer>
+</main>
+<div id="modal" class="modal hidden" onclick="if(event.target===this)closeModal()"><div class="modalbox"><div class="modalhead"><h2 id="modal-title">Ride details</h2><button class="close" onclick="closeModal()">×</button></div><div id="modal-body"></div></div></div>
+<div class="toast" id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+const places=['KIIT Campus 1','KIIT Campus 2','KIIT Campus 3','KIIT Campus 4','KIIT Campus 5','KIIT Campus 6','KIIT Campus 7','KIIT Campus 8','KIIT Campus 9','KIIT Campus 10','KIIT Campus 11','KIIT Campus 12','KIIT Campus 13','KIIT Campus 14','KIIT Campus 15','KIIT Campus 16','KIIT Campus 17','KIIT Campus 18','KIIT Campus 19','KIIT Campus 20','KIIT Campus 21','KIIT Campus 22','KIIT Campus 23','KIIT Campus 24','KIIT Campus 25','Nandankanan','Mancheswar','Rasulgarh','Jayadev Vihar','Saheed Nagar','Patia Square','Railway Station','Old Town','Biju Patnaik Airport','Sundarpada','Chandrasekharpur','Baramunda Bus Stand','Khandagiri','AIIMS Bhubaneswar','Dhauli'];
+const cityPlaces=places.slice(25);
+const defaults={users:[{name:'Demo Passenger',role:'Passenger',phone:'Not provided'}],drivers:[],rides:[],bookings:[],complaints:[],online:false,driver:null,emergency:''};
+let state;
+try{state=JSON.parse(localStorage.getItem('saathiStateV2'))||structuredClone(defaults)}catch(e){state=structuredClone(defaults)}
+function persist(){localStorage.setItem('saathiStateV2',JSON.stringify(state))}
+function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
+function showView(name){document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));$('view-'+name).classList.add('active');document.querySelectorAll('.nav button[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));if(name==='driver')renderDriver();if(name==='myrides')renderBookings();if(name==='admin'&&$('admin-console').classList.contains('hidden'))$('admin-login').classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
+function fillSelect(id,arr,first){$(id).innerHTML=(first?`<option value="">${first}</option>`:'')+arr.map(x=>`<option>${x}</option>`).join('')}
+let bookingMode='campus';
+function setBookingMode(mode){bookingMode=mode;$('campus-tab').classList.toggle('active',mode==='campus');$('city-tab').classList.toggle('active',mode==='city');fillSelect('pickup',mode==='campus'?places.slice(0,25):cityPlaces,'Select pickup');fillSelect('drop',mode==='campus'?places:cityPlaces,'Select destination')}
+setBookingMode('campus');fillSelect('ride-from',places,'Select start');fillSelect('ride-to',places,'Select destination');
+$('when').onchange=()=> $('schedule-field').classList.toggle('hidden',$('when').value!=='later');
+$('ride-time').value=new Date(Date.now()+3600000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+function distanceEstimate(a,b){if(!a||!b||a===b)return 0;let ia=places.indexOf(a),ib=places.indexOf(b);return Math.max(2,Math.round((Math.abs(ia-ib)*1.17+3)*10)/10)}
+let selectedVehicle=null,lastRoute=null;
+const vehicleTypes=[{id:'bus',name:'Bus',icon:'🚌',seats:30,eta:5,desc:'Shared campus and city transport'},{id:'evehicle',name:'E Vehicle',icon:'🛺',seats:6,eta:3,desc:'Quick electric ride'}];
+function findVehicles(){let from=$('pickup').value,to=$('drop').value;if(!from||!to){toast('Please select both pickup and destination.');return}if(from===to){toast('Pickup and drop must be different.');return}let distance=distanceEstimate(from,to);lastRoute={from,to,distance};let count=Number($('passengers').value);let opts=vehicleTypes.filter(v=>v.seats>=count);$('results-sub').textContent=`${from} → ${to} · approx. ${distance} km`;$('vehicle-results').innerHTML=opts.map(v=>{return `<div class="vehicle ${selectedVehicle===v.id?'selected':''}" onclick="selectVehicle('${v.id}')"><div class="vehicle-icon">${v.icon}</div><div><h3>${v.name}</h3><div class="meta">${v.desc} · up to ${v.seats} passengers</div><div class="meta">● ${v.eta}–${v.eta+3} min away · ${Math.max(1,Math.floor(Math.random()*6)+1)} nearby</div></div></div>`}).join('')||'<div class="notice">No vehicle type supports this passenger count. Try fewer passengers.</div>';$('book-selected').classList.toggle('hidden',!opts.length);selectedVehicle=null}
+function selectVehicle(id){selectedVehicle=id;document.querySelectorAll('.vehicle').forEach(el=>el.classList.toggle('selected',el.getAttribute('onclick').includes(`'${id}'`)))}
+function bookSelected(){if(!selectedVehicle||!lastRoute){toast('Choose a vehicle first.');return}let v=vehicleTypes.find(x=>x.id===selectedVehicle);let scheduled=$('when').value==='later'?$('schedule-time').value:null;if($('when').value==='later'&&!scheduled){toast('Choose your scheduled pickup time.');return}let booking={id:'SR'+Date.now().toString().slice(-7),from:lastRoute.from,to:lastRoute.to,distance:lastRoute.distance,vehicle:v.name,icon:v.icon,passengers:Number($('passengers').value),status:'Searching for driver',at:scheduled||new Date().toISOString(),driver:null,kind:'Passenger'};state.bookings.unshift(booking);persist();toast('Ride request created! Check My rides for updates.');$('book-selected').classList.add('hidden');renderBookings();showView('myrides');openBooking(booking.id)}
+function saveDriver(){let name=$('driver-name').value.trim(),phone=$('driver-phone').value.trim(),plate=$('driver-plate').value.trim(),model=$('driver-model').value.trim();if(!name||!phone||!plate||!model){toast('Please complete all driver and vehicle details.');return}if(!/^[0-9+\-\s]{10,15}$/.test(phone)){toast('Enter a valid phone number.');return}state.driver={name,phone,plate:plate.toUpperCase(),model,type:$('driver-type').value,seats:Number($('driver-seats').value),verified:false};if(!state.users.some(u=>u.phone===phone))state.users.push({name,phone,role:'Driver'});persist();toast('Driver profile saved. Verification pending.');renderDriver()}
+function toggleOnline(){if(!state.driver){toast('Save your driver profile first.');return}state.online=!state.online;persist();renderDriver();toast(state.online?'You are now online.':'You are now offline.')}
+function publishRide(){if(!state.driver){toast('Save your driver profile first.');return}if(!state.online){toast('Go online before publishing a ride.');return}let from=$('ride-from').value,to=$('ride-to').value,time=$('ride-time').value,seats=Number($('ride-seats').value);if(!from||!to||from===to||!time){toast('Complete the ride details.');return}let ride={id:'RD'+Date.now().toString().slice(-7),from,to,at:new Date(time).toISOString(),seatsLeft:seats,kind:$('ride-kind').value,status:'open',driver:state.driver.name,phone:state.driver.phone,vehicle:state.driver.type,plate:state.driver.plate,requests:[]};state.rides.unshift(ride);persist();renderDriver();toast('Your ride is now published.')}
+function renderDriver(){let d=state.driver;$('d-online').textContent=state.online?'Online':'Offline';$('d-online').style.color=state.online?'var(--green)':'var(--ink)';$('online-toggle').textContent=state.online?'Go offline':'Go online';if(d){$('driver-name').value=d.name;$('driver-phone').value=d.phone;$('driver-type').value=d.type;$('driver-plate').value=d.plate;$('driver-model').value=d.model;$('driver-seats').value=d.seats}let mine=state.rides.filter(r=>d&&r.phone===d.phone);let completed=mine.filter(r=>r.status==='completed');$('d-trips').textContent=completed.length;let requests=state.bookings.filter(b=>b.status==='Searching for driver'&&d&&vehicleTypes.some(v=>v.name===b.vehicle&&v.name.toLowerCase().replace(/\s+/g,'')===d.type.toLowerCase().replace(/\s+/g,'')));let requestHtml=requests.map(b=>`<div class="ride-card"><div class="avatar">↗</div><div class="ride-info"><strong>New request · ${b.from} → ${b.to}</strong><p>${b.vehicle} · ${b.passengers} passenger(s) · ${formatDate(b.at)}</p></div><div class="ride-actions"><button class="btn primary" onclick="acceptBooking('${b.id}')">Accept</button><button class="btn danger" onclick="rejectBooking('${b.id}')">Decline</button></div></div>`).join('');let html=mine.map(r=>`<div class="ride-card"><div class="avatar">↗</div><div class="ride-info"><strong>${r.from} → ${r.to}</strong><p>${formatDate(r.at)} · ${r.seatsLeft} seats left · ${r.status}</p></div><div class="ride-actions">${r.status==='open'?`<button class="btn outline" onclick="closeRide('${r.id}')">Close ride</button>`:''}${r.status==='accepted'?`<button class="btn primary" onclick="updateRide('${r.id}','ongoing')">Start trip</button>`:''}${r.status==='ongoing'?`<button class="btn primary" onclick="updateRide('${r.id}','completed')">Complete</button>`:''}</div></div>`).join('');$('driver-requests').innerHTML=(requestHtml+html)||'<div class="notice">No requests or published rides yet. Save your profile, go online and publish your availability.</div>'}
+function acceptBooking(id){if(!state.driver||!state.online){toast('Go online to accept a request.');return}let b=state.bookings.find(x=>x.id===id);if(!b)return;b.status='accepted';b.driver=state.driver.name;b.driverPhone=state.driver.phone;persist();renderDriver();renderBookings();toast('Ride request accepted.')}
+function rejectBooking(id){let b=state.bookings.find(x=>x.id===id);if(b){b.status='Driver declined';persist();renderDriver();renderBookings();toast('Request declined.')}}
+function closeRide(id){let r=state.rides.find(x=>x.id===id);if(r){r.status='closed';persist();renderDriver();toast('Ride closed.')}}
+function updateRide(id,status){let r=state.rides.find(x=>x.id===id);if(r){r.status=status;state.bookings.filter(b=>b.rideId===id).forEach(b=>b.status=status);persist();renderDriver();renderBookings();toast('Ride status updated: '+status)}}
+function formatDate(date){return new Date(date).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}
+function renderBookings(){$('my-bookings').innerHTML=state.bookings.length?state.bookings.map(b=>`<div class="ride-card"><div class="avatar">${b.icon||'↗'}</div><div class="ride-info"><strong>${b.from} → ${b.to}</strong><p>${b.vehicle} · ${formatDate(b.at)} · ${b.id}</p><p><span class="pill ${b.status==='completed'?'green':b.status==='cancelled'?'red':'lime'}">${b.status}</span></p></div><div class="ride-actions"><button class="btn outline" onclick="openBooking('${b.id}')">Details</button>${!['completed','cancelled'].includes(b.status)?`<button class="btn danger" onclick="cancelBooking('${b.id}')">Cancel</button>`:''}</div></div>`).join(''):'<div class="notice">No bookings yet. Find a ride from the home screen to get started.</div>'}
+function cancelBooking(id){let b=state.bookings.find(x=>x.id===id);if(b){b.status='cancelled';persist();renderBookings();toast('Booking cancelled.')}}
+function openBooking(id){let b=state.bookings.find(x=>x.id===id);if(!b)return;$('modal-title').textContent='Ride '+b.id;$('modal-body').innerHTML=`<div class="notice success">Your ride request is saved on this device. A compatible online driver using this same demo data can accept it from Driver mode.</div><h3>${b.from} → ${b.to}</h3><p class="muted">${b.vehicle} · ${b.passengers||1} passenger(s) · ${formatDate(b.at)}</p><div class="status-track">${['Searching','accepted','ongoing','completed'].map((s,i)=>`<div class="step ${['Searching for driver','accepted','ongoing','completed'].indexOf(b.status)>=i?'done':''}">${['Requested','Accepted','On trip','Completed'][i]}</div>`).join('')}</div><p class="muted">Current status: <b>${b.status}</b></p>${b.driver?`<div class="notice">Driver: ${b.driver}</div>`:''}<div class="notice warn">Live driver matching, GPS tracking, calls and payments require backend and provider integrations. This prototype records booking state locally.</div>`;$('modal').classList.remove('hidden')}
+function closeModal(){$('modal').classList.add('hidden')}
+function triggerSOS(){alert('DEMO SOS\n\nIf this were a live service, this action would contact your configured emergency contact and the platform safety team. For an immediate emergency in India, call 112.');}
+function saveEmergency(){state.emergency=$('emergency-contact').value.trim();persist();toast('Emergency contact saved on this device.')}
+function submitComplaint(){let type=$('complaint-type').value,detail=$('complaint-text').value.trim();if(!detail){toast('Please describe the issue.');return}state.complaints.unshift({id:'CP'+Date.now().toString().slice(-6),type,detail,at:new Date().toISOString(),status:'open'});persist();$('complaint-text').value='';toast('Report submitted to this demo console.')}
+function adminLogin(){if($('admin-password').value!=='saathi-dev'){$('admin-error').textContent='Incorrect password.';return}$('admin-error').textContent='';$('admin-login').classList.add('hidden');$('admin-console').classList.remove('hidden');renderAdmin()}
+function adminLogout(){$('admin-console').classList.add('hidden');$('admin-login').classList.remove('hidden');$('admin-password').value=''}
+let currentAdminTab='rides';
+function adminTab(tab,btn){currentAdminTab=tab;document.querySelectorAll('#admin-console .tabs button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');renderAdminTable()}
+function renderAdmin(){ $('a-users').textContent=state.users.length;$('a-rides').textContent=state.rides.length;$('a-bookings').textContent=state.bookings.length;$('a-reports').textContent=state.complaints.length;renderAdminTable()}
+function renderAdminTable(){let rows=[],heads=[];if(currentAdminTab==='rides'){heads=['Route','Driver','Vehicle','Seats','Status','Action'];rows=state.rides.map(r=>[`${r.from} → ${r.to}`,r.driver,r.vehicle,r.seatsLeft,r.status,`<button class="btn danger" onclick="adminRideDelete('${r.id}')">Delete</button>`])}if(currentAdminTab==='bookings'){heads=['ID','Route','Vehicle','Status','Action'];rows=state.bookings.map(b=>[b.id,`${b.from} → ${b.to}`,b.vehicle,b.status,`<button class="btn danger" onclick="adminBookingDelete('${b.id}')">Delete</button>`])}if(currentAdminTab==='drivers'){heads=['Name','Phone','Vehicle','Plate','Verification'];rows=state.users.filter(u=>u.role==='Driver').map(u=>{let d=state.driver&&state.driver.phone===u.phone?state.driver:{};return [u.name,u.phone,d.type||'—',d.plate||'—',d.verified?'Verified':'Pending']})}if(currentAdminTab==='reports'){heads=['ID','Type','Details','Date','Status'];rows=state.complaints.map(c=>[c.id,c.type,c.detail,formatDate(c.at),c.status])} $('admin-table').innerHTML=`<table><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${heads.length}" class="muted">No records yet.</td></tr>`}</tbody></table>`}
+function adminRideDelete(id){state.rides=state.rides.filter(r=>r.id!==id);persist();renderAdmin();toast('Ride deleted.')}
+function adminBookingDelete(id){state.bookings=state.bookings.filter(r=>r.id!==id);persist();renderAdmin();toast('Booking deleted.')}
+function init(){renderBookings();renderDriver();$('emergency-contact').value=state.emergency||''}
+init();
+</script>
+</body></html>
