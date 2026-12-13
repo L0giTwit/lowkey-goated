@@ -106,7 +106,7 @@ class EventBridgeSchedulerClient:
         timezone: str,
         payload: dict[str, Any],
     ) -> None:
-        if self.settings.use_mock_aws_integrations:
+        if self.settings.use_inprocess_integrations:
             self.mock_schedules[schedule_name] = {
                 "schedule_expression": schedule_expression,
                 "timezone": timezone,
@@ -153,7 +153,7 @@ class EventBridgeSchedulerClient:
                 raise ExternalServiceError("Failed to update EventBridge schedule.") from exc
 
     def _delete_schedule_if_exists(self, schedule_name: str) -> None:
-        if self.settings.use_mock_aws_integrations:
+        if self.settings.use_inprocess_integrations:
             self.mock_schedules.pop(schedule_name, None)
             return
 

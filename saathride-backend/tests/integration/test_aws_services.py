@@ -32,8 +32,11 @@ def test_eventbridge_scheduler_create_update_past_skip_and_cancel(aws_mock_env):
 
     cfg = Settings(
         environment="test",
+        storage_backend="dynamodb",
+        auth_mode="mock",
         use_mock_auth=True,
         use_mock_routing=True,
+        integrations_mode="aws",
         use_mock_aws_integrations=False,
         cognito_user_pool_id="pool",
         cognito_app_client_id="client",
@@ -92,9 +95,12 @@ def test_sqs_ses_and_idempotent_notification_worker(ddb_table, aws_mock_env):
 
     cfg = Settings(
         environment="test",
+        storage_backend="dynamodb",
         dynamodb_table_name="saathride-test",
+        auth_mode="mock",
         use_mock_auth=True,
         use_mock_routing=True,
+        integrations_mode="aws",
         use_mock_aws_integrations=False,
         notification_queue_url=q_url,
         ses_sender_email="noreply@saathride.example.edu",
@@ -154,9 +160,12 @@ def test_step_functions_report_workflow_stages(ddb_table, aws_mock_env):
 
     cfg = Settings(
         environment="test",
+        storage_backend="dynamodb",
         dynamodb_table_name="saathride-test",
+        auth_mode="mock",
         use_mock_auth=True,
         use_mock_routing=True,
+        integrations_mode="aws",
         use_mock_aws_integrations=False,
         ses_sender_email="noreply@saathride.example.edu",
     )

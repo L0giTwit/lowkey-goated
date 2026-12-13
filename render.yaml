@@ -1,0 +1,40 @@
+databases:
+  - name: saathride-db
+    plan: free
+    databaseName: saathride
+    user: saathride
+
+services:
+  - type: web
+    name: saathride-api
+    runtime: python
+    plan: free
+    rootDir: saathride-backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.2"
+      - key: ENVIRONMENT
+        value: prod
+      - key: STORAGE_BACKEND
+        value: sql
+      - key: DATABASE_URL
+        fromDatabase:
+          name: saathride-db
+          property: connectionString
+      - key: AUTH_MODE
+        value: builtin
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ROUTING_MODE
+        value: deterministic
+      - key: INTEGRATIONS_MODE
+        value: inprocess
+      - key: AUTO_SEED_DEMO
+        value: "true"
+      - key: ALLOWED_UNIVERSITY_DOMAINS
+        value: university.edu,campus.ac.in,iitbbs.ac.in
+      - key: CORS_ALLOW_ORIGINS
+        value: http://localhost:3000,http://localhost:5173

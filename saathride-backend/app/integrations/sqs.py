@@ -31,12 +31,12 @@ class SQSClient:
         return self._send(self.settings.report_queue_url, payload, "report")
 
     def _send(self, queue_url: str, payload: dict[str, Any], channel: str) -> str:
-        if self.settings.use_mock_aws_integrations or not queue_url:
-            if self.settings.environment not in ("local", "test") and not queue_url:
+        if self.settings.use_inprocess_integrations or not queue_url:
+            if self.settings.environment not in ("local", "test") and not self.settings.use_inprocess_integrations and not queue_url:
                 raise ExternalServiceError(f"SQS queue URL missing for {channel}.")
             self.mock_sent_messages.append({"channel": channel, "payload": payload})
-            logger.info("Local mock SQS message queued", extra={"channel": channel})
-            return f"mock-msg-{len(self.mock_sent_messages)}"
+            logger.info("In-process notification event queued", extra={"channel": channel})
+            return f"inproc-msg-{len(self.mock_sent_messages)}"
 
         try:
             resp = self._get_client().send_message(

@@ -15,25 +15,29 @@ SaathRide is strictly a **ride coordination platform** for verified university s
 - `scripts/` — Synthetic seed data and local setup script
 - `docs/` — Architecture, database schema, AWS services, matching algorithm, security, and API documentation
 
-## Local Development (Without AWS Account)
+## Local Development (Zero External Dependencies)
+
+Works out of the box with SQLite and built-in JWT auth (`POST /api/v1/auth/register` and `POST /api/v1/auth/login`):
 
 ```bash
 cd saathride-backend
 cp .env.example .env
-
-# Option A: Automated local setup (Linux/macOS with Docker)
-./scripts/local_setup.sh
-
-# Option B: Manual setup
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-docker compose up -d dynamodb-local
-python -m scripts.seed_data
 uvicorn app.main:app --reload --port 8080
 ```
 
-Swagger UI is available at `http://localhost:8080/docs`.
+Swagger UI is available at `http://localhost:8080/docs`. With `AUTO_SEED_DEMO=true`, demo accounts are seeded automatically (password: `SaathRideDemo#2026`, e.g., `student1@campus.ac.in`, `safety.admin@campus.ac.in`).
+
+## Deploying on Render (Free Tier Blueprint)
+
+This repository includes a root [render.yaml](../render.yaml) Blueprint that provisions:
+- **Free Python Web Service** (`saathride-api`, Python `3.13.2`)
+- **Free PostgreSQL Database** (`saathride-db`, automatically wired to `DATABASE_URL`)
+- Built-in JWT auth (`AUTH_MODE=builtin`), deterministic routing (`ROUTING_MODE=deterministic`), and in-process notifications (`INTEGRATIONS_MODE=inprocess`).
+
+In the Render Dashboard: **New + → Blueprint → Connect Repository** and select `render.yaml`.
 
 ## Running Automated Tests
 

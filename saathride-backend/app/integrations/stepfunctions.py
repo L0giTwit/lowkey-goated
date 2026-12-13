@@ -30,10 +30,10 @@ class StepFunctionsClient:
             "university_id": university_id,
             "category": category,
         }
-        if self.settings.use_mock_aws_integrations or not self.settings.report_state_machine_arn:
+        if self.settings.use_inprocess_integrations or not self.settings.report_state_machine_arn:
             self.mock_executions.append(payload)
-            logger.info("Mock Step Functions execution started", extra={"report_id": report_id})
-            return f"mock-exec-{report_id}"
+            logger.info("In-process report workflow started", extra={"report_id": report_id})
+            return f"inproc-exec-{report_id}"
 
         try:
             resp = self._get_client().start_execution(
@@ -47,7 +47,7 @@ class StepFunctionsClient:
             raise ExternalServiceError("Failed to start report review workflow.") from exc
 
     def send_task_success(self, *, task_token: str, output: dict[str, Any]) -> None:
-        if self.settings.use_mock_aws_integrations or not task_token:
+        if self.settings.use_inprocess_integrations or not task_token:
             return
         try:
             self._get_client().send_task_success(

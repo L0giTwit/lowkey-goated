@@ -25,4 +25,6 @@ class HealthResponse(BaseModel):
     service: str
     version: str
     environment: str
+    storage_backend: str = "sql"
+    auth_mode: str = "builtin"
     timestamp: str

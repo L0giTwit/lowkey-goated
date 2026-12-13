@@ -1,5 +1,8 @@
-"""Amazon Cognito JWT verification, user pool integration, and explicit local mock auth."""
+"""Authentication provider supporting Built-in JWT (Render), Amazon Cognito, and local mock."""
 
+import hashlib
+import hmac
+import os
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -16,7 +19,7 @@ from app.utils.logging import logger
 
 @dataclass(frozen=True)
 class AuthenticatedClaims:
-    """Verified identity claims extracted from a Cognito (or local mock) JWT."""
+    """Verified identity claims extracted from a Cognito, built-in, or local mock JWT."""
 
     user_id: str
     email: str
@@ -26,8 +29,31 @@ class AuthenticatedClaims:
     full_name: str
 
 
+def hash_password(password: str) -> str:
+    """Hash a password using PBKDF2-HMAC-SHA256 with a random 16-byte salt."""
+    salt = os.urandom(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 200_000)
+    return f"pbkdf2_sha256$200000${salt.hex()}${dk.hex()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    """Verify a plaintext password against a stored PBKDF2-HMAC-SHA256 hash."""
+    try:
+        scheme, iter_s, salt_hex, dk_hex = stored_hash.split("$", 3)
+        if scheme != "pbkdf2_sha256":
+            return False
+        iterations = int(iter_s)
+        salt = bytes.fromhex(salt_hex)
+        expected = bytes.fromhex(dk_hex)
+    except (ValueError, TypeError):
+        return False
+
+    derived = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    return hmac.compare_digest(derived, expected)
+
+
 class TokenVerifier:
-    """Verifies Cognito RS256 JWTs in production or explicit HS256 tokens in local/test."""
+    """Verifies JWTs for Cognito (RS256), built-in Render auth (HS256), or local mock."""
 
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
@@ -40,10 +66,13 @@ class TokenVerifier:
         return self._jwks_client
 
     def verify_token(self, token: str) -> AuthenticatedClaims:
-        if self.settings.use_mock_auth:
+        mode = self.settings.effective_auth_mode
+        if mode == "mock":
             if self.settings.environment not in ("local", "test"):
                 raise AuthenticationError("Mock authentication is prohibited in this environment.")
             return self._verify_mock_token(token)
+        if mode == "builtin":
+            return self._verify_builtin_token(token)
         return self._verify_cognito_token(token)
 
     def _verify_cognito_token(self, token: str) -> AuthenticatedClaims:
@@ -56,7 +85,7 @@ class TokenVerifier:
                 signing_key.key,
                 algorithms=["RS256"],
                 issuer=self.settings.resolved_cognito_issuer,
-                options={"verify_aud": False},  # Cognito access tokens carry client_id instead of aud
+                options={"verify_aud": False},
             )
         except jwt.PyJWTError as exc:
             logger.warning("Cognito JWT verification failed", extra={"reason": type(exc).__name__})
@@ -70,6 +99,19 @@ class TokenVerifier:
         if aud_or_client != self.settings.cognito_app_client_id:
             raise AuthenticationError("Token client/audience mismatch.")
 
+        return self._claims_from_payload(decoded)
+
+    def _verify_builtin_token(self, token: str) -> AuthenticatedClaims:
+        try:
+            decoded = jwt.decode(
+                token,
+                self.settings.jwt_secret,
+                algorithms=["HS256"],
+                issuer="saathride-auth",
+                audience="saathride-api",
+            )
+        except jwt.PyJWTError as exc:
+            raise AuthenticationError("Invalid or expired authentication token.") from exc
         return self._claims_from_payload(decoded)
 
     def _verify_mock_token(self, token: str) -> AuthenticatedClaims:
@@ -124,6 +166,37 @@ class TokenVerifier:
         )
 
 
+def create_builtin_token(
+    *,
+    user_id: str,
+    email: str,
+    university_id: str,
+    role: UserRole = UserRole.STUDENT,
+    email_verified: bool = True,
+    full_name: str = "Campus Member",
+    expires_minutes: int | None = None,
+    settings: Settings | None = None,
+) -> str:
+    """Issue a signed HS256 JWT for standalone/Render authentication."""
+    cfg = settings or get_settings()
+    ttl = expires_minutes if expires_minutes is not None else cfg.jwt_expire_minutes
+    now = datetime.now(UTC)
+    payload = {
+        "sub": user_id,
+        "email": email,
+        "name": full_name,
+        "custom:university_id": university_id,
+        "custom:role": role.value,
+        "email_verified": email_verified,
+        "cognito:groups": [role.value],
+        "iss": "saathride-auth",
+        "aud": "saathride-api",
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=ttl)).timestamp()),
+    }
+    return jwt.encode(payload, cfg.jwt_secret, algorithm="HS256")
+
+
 def create_mock_token(
     *,
     user_id: str,
@@ -166,7 +239,10 @@ class CognitoAdminClient:
 
     @property
     def enabled(self) -> bool:
-        return bool(self.settings.cognito_user_pool_id) and not self.settings.use_mock_auth
+        return (
+            self.settings.effective_auth_mode == "cognito"
+            and bool(self.settings.cognito_user_pool_id)
+        )
 
     def _get_client(self) -> Any:
         if self._client is None:

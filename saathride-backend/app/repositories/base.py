@@ -25,8 +25,11 @@ def to_dynamo_value(val: Any) -> Any:
 
 
 def low_level_client_from_table(table: Any) -> Any:
-    """Return a clean low-level boto3 DynamoDB client without ServiceResource transform hooks."""
+    """Return a clean low-level DynamoDB client or SQLClientAdapter."""
     meta_client = table.meta.client
+    # SQLClientAdapter does not have botocore's _service_model attribute
+    if not hasattr(meta_client, "_service_model"):
+        return meta_client
     region = getattr(meta_client.meta, "region_name", "ap-south-1")
     endpoint_url = getattr(getattr(meta_client, "_endpoint", None), "host", None)
     # Only pass endpoint_url when pointing at a non-AWS endpoint (e.g. DynamoDB Local)

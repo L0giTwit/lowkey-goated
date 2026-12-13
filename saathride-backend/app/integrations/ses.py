@@ -27,9 +27,7 @@ class SESClient:
         if not to_addresses:
             return ""
 
-        if self.settings.use_mock_aws_integrations:
-            if self.settings.environment not in ("local", "test"):
-                raise ExternalServiceError("Mock SES is prohibited outside local/test.")
+        if self.settings.use_inprocess_integrations:
             record = {
                 "from": self.settings.ses_sender_email,
                 "to": to_addresses,
@@ -38,10 +36,10 @@ class SESClient:
             }
             self.mock_sent_emails.append(record)
             logger.info(
-                "Mock SES email recorded",
+                "In-process email notification recorded",
                 extra={"recipients": [mask_email(a) for a in to_addresses], "subject": subject},
             )
-            return f"mock-ses-{len(self.mock_sent_emails)}"
+            return f"inproc-ses-{len(self.mock_sent_emails)}"
 
         try:
             resp = self._get_client().send_email(

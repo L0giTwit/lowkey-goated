@@ -8,12 +8,11 @@ Populates DynamoDB Local (or configured table) with demonstration data:
 - Sample groups, pickup proposals, trip records, and safety reports
 """
 
-import os
 from datetime import date, timedelta
 
-from app.config import Settings
-from app.integrations.cognito import create_mock_token
-from app.integrations.dynamodb import ensure_saathride_table
+from app.config import Settings, get_settings
+from app.integrations.cognito import create_builtin_token, create_mock_token, hash_password
+from app.integrations.dynamodb import ensure_saathride_table, get_table
 from app.models.domain import (
     ApprovedPickupPoint,
     Coordinates,
@@ -52,15 +51,14 @@ from app.utils.security import utc_now_iso
 
 
 def seed_all(table=None, settings: Settings | None = None) -> dict[str, str]:
-    """Seed synthetic demo data and return generated local mock JWTs keyed by user_id."""
-    cfg = settings or Settings(
-        environment="local",
-        use_mock_auth=True,
-        use_mock_routing=True,
-        use_mock_aws_integrations=True,
-        dynamodb_endpoint_url=os.getenv("DYNAMODB_ENDPOINT_URL", "http://localhost:8000"),
-    )
-    ddb_table = table if table is not None else ensure_saathride_table(cfg)
+    """Seed synthetic demo data and return generated JWTs keyed by user_id."""
+    cfg = settings or get_settings()
+    if table is not None:
+        ddb_table = table
+    elif cfg.storage_backend == "sql":
+        ddb_table = get_table(cfg)
+    else:
+        ddb_table = ensure_saathride_table(cfg)
 
     user_repo = UserRepository(ddb_table)
     post_repo = TravelPostRepository(ddb_table)
@@ -132,8 +130,14 @@ def seed_all(table=None, settings: Settings | None = None) -> dict[str, str]:
             updated_at=now,
         ),
     ]
+    demo_password_hash = hash_password("SaathRideDemo#2026")
     for u in demo_users:
         user_repo.save(u)
+        user_repo.save_credential(
+            email=str(u.university_email),
+            user_id=u.user_id,
+            password_hash=demo_password_hash,
+        )
 
     # 2. Approved Public Pickup Locations (Campus & Transit Corridor)
     pickup_points = [
@@ -525,18 +529,32 @@ def seed_all(table=None, settings: Settings | None = None) -> dict[str, str]:
         )
     )
 
-    tokens = {
-        u.user_id: create_mock_token(
-            user_id=u.user_id,
-            email=str(u.university_email),
-            university_id=u.university_id,
-            role=u.role,
-            email_verified=True,
-            full_name=u.full_name,
-            settings=cfg,
-        )
-        for u in demo_users
-    }
+    if cfg.effective_auth_mode == "mock":
+        tokens = {
+            u.user_id: create_mock_token(
+                user_id=u.user_id,
+                email=str(u.university_email),
+                university_id=u.university_id,
+                role=u.role,
+                email_verified=True,
+                full_name=u.full_name,
+                settings=cfg,
+            )
+            for u in demo_users
+        }
+    else:
+        tokens = {
+            u.user_id: create_builtin_token(
+                user_id=u.user_id,
+                email=str(u.university_email),
+                university_id=u.university_id,
+                role=u.role,
+                email_verified=True,
+                full_name=u.full_name,
+                settings=cfg,
+            )
+            for u in demo_users
+        }
     return tokens
 
 

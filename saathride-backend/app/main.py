@@ -1,5 +1,7 @@
 """SaathRide FastAPI application entrypoint and AWS Lambda Mangum handler."""
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -7,6 +9,7 @@ from mangum import Mangum
 
 from app.api.v1 import (
     admin,
+    auth,
     groups,
     matching,
     pickup_points,
@@ -28,6 +31,18 @@ from app.utils.security import utc_now_iso
 def create_app(settings: Settings | None = None, table=None) -> FastAPI:  # type: ignore[no-untyped-def]
     cfg = settings or get_settings()
 
+    @asynccontextmanager
+    async def lifespan(application: FastAPI):  # type: ignore[no-untyped-def]
+        container = application.state.container
+        if cfg.auto_seed_demo:
+            existing = container.user_repo.list_by_university(cfg.default_university_id, limit=1)
+            if not existing:
+                from scripts.seed_data import seed_all
+
+                seed_all(table=container.table, settings=cfg)
+                logger.info("Auto-seeded initial SaathRide demonstration dataset.")
+        yield
+
     application = FastAPI(
         title=f"{cfg.app_name} API",
         version=cfg.app_version,
@@ -38,6 +53,7 @@ def create_app(settings: Settings | None = None, table=None) -> FastAPI:  # type
         docs_url="/docs",
         redoc_url="/redoc",
         openapi_url="/openapi.json",
+        lifespan=lifespan,
     )
 
     application.state.container = build_container(settings=cfg, table=table)
@@ -89,10 +105,13 @@ def create_app(settings: Settings | None = None, table=None) -> FastAPI:  # type
             service=cfg.app_name,
             version=cfg.app_version,
             environment=cfg.environment,
+            storage_backend=cfg.storage_backend,
+            auth_mode=cfg.effective_auth_mode,
             timestamp=utc_now_iso(),
         )
 
     prefix = cfg.api_prefix
+    application.include_router(auth.router, prefix=prefix)
     application.include_router(users.router, prefix=prefix)
     application.include_router(travel_posts.router, prefix=prefix)
     application.include_router(term_break_board.router, prefix=prefix)

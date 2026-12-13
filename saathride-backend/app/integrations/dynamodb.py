@@ -33,6 +33,10 @@ def get_dynamodb_client(settings: Settings | None = None) -> Any:
 
 def get_table(settings: Settings | None = None) -> Any:
     cfg = settings or get_settings()
+    if cfg.storage_backend == "sql":
+        from app.integrations.sql_store import SQLTableAdapter
+
+        return SQLTableAdapter(cfg.database_url, table_name=cfg.dynamodb_table_name)
     return get_dynamodb_resource(cfg).Table(cfg.dynamodb_table_name)
 
 

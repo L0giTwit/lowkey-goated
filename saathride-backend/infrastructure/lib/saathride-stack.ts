@@ -139,6 +139,10 @@ export class SaathRideStack extends cdk.Stack {
 
     const commonLambdaEnv = {
       ENVIRONMENT: envSuffix,
+      STORAGE_BACKEND: 'dynamodb',
+      AUTH_MODE: 'cognito',
+      ROUTING_MODE: 'amazon_location',
+      INTEGRATIONS_MODE: 'aws',
       DYNAMODB_TABLE_NAME: table.tableName,
       ALLOWED_UNIVERSITY_DOMAINS: config.allowedUniversityDomains,
       REQUIRE_ADMIN_APPROVAL: String(config.requireAdminApproval),

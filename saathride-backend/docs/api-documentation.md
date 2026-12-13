@@ -6,7 +6,11 @@ All `/api/v1/*` endpoints require `Authorization: Bearer <Cognito-JWT>`.
 ## 1. REST Endpoints Summary
 
 ### Health
-- `GET /health` — Service health & environment metadata.
+- `GET /health` — Service health, storage backend, and auth mode metadata.
+
+### Authentication (when `AUTH_MODE=builtin`, e.g. Render)
+- `POST /api/v1/auth/register` — Register a university student or staff member (domain allowlist enforced, PBKDF2 password hashing, returns Bearer JWT).
+- `POST /api/v1/auth/login` — Authenticate with university email + password and receive Bearer JWT.
 
 ### Users
 - `GET /api/v1/users/me` — Authenticated user profile & verification status.

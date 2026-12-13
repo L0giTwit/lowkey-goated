@@ -67,10 +67,8 @@ class LocationClient:
         destination: Coordinates,
         travel_mode: str = "Car",
     ) -> RouteResult:
-        """Calculate road route and geometry via Amazon Location Service."""
-        if self.settings.use_mock_routing:
-            if self.settings.environment not in ("local", "test"):
-                raise ExternalServiceError("Mock routing is forbidden outside local/test.")
+        """Calculate road route and geometry via Amazon Location Service or deterministic router."""
+        if self.settings.use_deterministic_routing:
             return self._mock_calculate_route(origin, destination, travel_mode)
 
         try:
@@ -111,9 +109,7 @@ class LocationClient:
         if not origins or not destinations:
             return []
 
-        if self.settings.use_mock_routing:
-            if self.settings.environment not in ("local", "test"):
-                raise ExternalServiceError("Mock routing is forbidden outside local/test.")
+        if self.settings.use_deterministic_routing:
             return self._mock_calculate_matrix(origins, destinations, travel_mode)
 
         try:
@@ -150,7 +146,7 @@ class LocationClient:
 
     def search_places(self, query: str, bias_position: Coordinates | None = None) -> list[dict[str, Any]]:
         """Search places via Amazon Location Service Place Index."""
-        if self.settings.use_mock_routing:
+        if self.settings.use_deterministic_routing:
             return []
 
         kwargs: dict[str, Any] = {

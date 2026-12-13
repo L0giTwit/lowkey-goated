@@ -1,8 +1,8 @@
 """Application configuration using Pydantic Settings.
 
-Enforces strict separation between local mock providers and non-local AWS environments:
-mock auth, mock routing, and mock AWS integrations are explicitly blocked when
-``ENVIRONMENT`` is not ``local`` or ``test``.
+Supports both Render standalone hosting (PostgreSQL/SQLite + built-in JWT auth +
+deterministic routing + in-process notifications) and AWS serverless deployment
+(DynamoDB + Cognito + Amazon Location Service + EventBridge/SQS/SES/AppSync/Step Functions).
 """
 
 from functools import lru_cache
@@ -32,13 +32,24 @@ class Settings(BaseSettings):
     # CORS
     cors_allow_origins: str = "http://localhost:3000,http://localhost:5173"
 
-    # AWS Core
+    # Storage Backend ("sql" for Render Postgres / SQLite, "dynamodb" for AWS DynamoDB)
+    storage_backend: Literal["sql", "dynamodb"] = "sql"
+    database_url: str = "sqlite:///./saathride.db"
+    auto_seed_demo: bool = False
+
+    # AWS Core (when storage_backend == "dynamodb")
     aws_region: str = "ap-south-1"
     dynamodb_table_name: str = "saathride-local"
     dynamodb_endpoint_url: str | None = None
 
     # Authentication & Campus Verification
+    # "builtin": standalone HS256 JWT + /api/v1/auth/register & /login (Render-friendly)
+    # "cognito": Amazon Cognito RS256 JWKS verification (AWS serverless)
+    # "mock": local/test only
+    auth_mode: Literal["builtin", "cognito", "mock"] = "builtin"
     use_mock_auth: bool = False
+    jwt_secret: str = "local-dev-only-saathride-builtin-secret-change-in-prod"
+    jwt_expire_minutes: int = 1440
     cognito_user_pool_id: str = ""
     cognito_app_client_id: str = ""
     cognito_issuer: str = ""
@@ -47,7 +58,8 @@ class Settings(BaseSettings):
     default_university_id: str = "univ-001"
     mock_jwt_secret: str = "local-dev-only-saathride-mock-secret-do-not-use-in-prod"
 
-    # Amazon Location Service
+    # Routing ("deterministic" for standalone/Render, "amazon_location" for AWS)
+    routing_mode: Literal["deterministic", "amazon_location"] = "deterministic"
     use_mock_routing: bool = False
     location_route_calculator: str = "saathride-route-calculator"
     location_place_index: str = "saathride-place-index"
@@ -65,7 +77,8 @@ class Settings(BaseSettings):
     # Pickup Confirmation Policy
     pickup_confirmation_policy: Literal["UNANIMOUS", "MAJORITY"] = "UNANIMOUS"
 
-    # AWS Integrations (EventBridge, SQS, SES, AppSync, Step Functions)
+    # Async Integrations ("inprocess" for standalone/Render, "aws" for EventBridge/SQS/SES/AppSync/SFN)
+    integrations_mode: Literal["inprocess", "aws"] = "inprocess"
     use_mock_aws_integrations: bool = False
     eventbridge_scheduler_group: str = "saathride-reminders"
     eventbridge_scheduler_role_arn: str = ""
@@ -82,9 +95,9 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_safety_guards(self) -> "Settings":
-        """Prevent mock providers from ever running in non-local/non-test environments."""
+        """Prevent mock providers outside local/test and enforce production secret/AWS checks."""
         if self.environment not in ("local", "test"):
-            if self.use_mock_auth:
+            if self.use_mock_auth or self.auth_mode == "mock":
                 raise ValueError("USE_MOCK_AUTH cannot be enabled outside local/test environments.")
             if self.use_mock_routing:
                 raise ValueError("USE_MOCK_ROUTING cannot be enabled outside local/test environments.")
@@ -92,15 +105,38 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "USE_MOCK_AWS_INTEGRATIONS cannot be enabled outside local/test environments."
                 )
-            if not self.cognito_user_pool_id or not self.cognito_app_client_id:
+            if self.auth_mode == "cognito" and (
+                not self.cognito_user_pool_id or not self.cognito_app_client_id
+            ):
                 raise ValueError(
-                    "COGNITO_USER_POOL_ID and COGNITO_APP_CLIENT_ID are required in non-local environments."
+                    "COGNITO_USER_POOL_ID and COGNITO_APP_CLIENT_ID are required when AUTH_MODE=cognito."
+                )
+            if self.auth_mode == "builtin" and (
+                len(self.jwt_secret) < 24
+                or self.jwt_secret == "local-dev-only-saathride-builtin-secret-change-in-prod"
+            ):
+                raise ValueError(
+                    "A strong JWT_SECRET (>=24 chars) is required when AUTH_MODE=builtin in non-local environments."
                 )
 
         weight_sum = self.match_weight_route + self.match_weight_time + self.match_weight_pickup
         if abs(weight_sum - 1.0) > 1e-6:
             raise ValueError(f"Matching weights must sum to 1.0 (got {weight_sum:.4f}).")
         return self
+
+    @property
+    def effective_auth_mode(self) -> str:
+        if self.use_mock_auth:
+            return "mock"
+        return self.auth_mode
+
+    @property
+    def use_deterministic_routing(self) -> bool:
+        return self.use_mock_routing or self.routing_mode == "deterministic"
+
+    @property
+    def use_inprocess_integrations(self) -> bool:
+        return self.use_mock_aws_integrations or self.integrations_mode == "inprocess"
 
     @property
     def allowed_domains_list(self) -> list[str]:

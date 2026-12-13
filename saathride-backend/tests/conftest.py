@@ -21,10 +21,14 @@ from app.utils.security import utc_now_iso
 def test_settings() -> Settings:
     return Settings(
         environment="test",
+        storage_backend="dynamodb",
         dynamodb_table_name="saathride-test",
         dynamodb_endpoint_url=None,
+        auth_mode="mock",
         use_mock_auth=True,
+        routing_mode="deterministic",
         use_mock_routing=True,
+        integrations_mode="inprocess",
         use_mock_aws_integrations=True,
         allowed_university_domains="campus.ac.in,university.edu",
         aws_region="ap-south-1",

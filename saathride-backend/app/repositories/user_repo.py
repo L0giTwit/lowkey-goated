@@ -117,3 +117,22 @@ class UserRepository:
         if status is not None:
             users = [u for u in users if u.verification_status == status]
         return users
+
+    def save_credential(self, *, email: str, user_id: str, password_hash: str) -> None:
+        """Store PBKDF2 password hash separately from UserProfile (never exposed via API)."""
+        self.table.put_item(
+            Item={
+                "PK": f"AUTH#{email.lower()}",
+                "SK": "CREDENTIAL",
+                "entity_type": "AUTH_CREDENTIAL",
+                "user_id": user_id,
+                "password_hash": password_hash,
+                "updated_at": utc_now_iso(),
+            }
+        )
+
+    def get_credential(self, email: str) -> dict[str, Any] | None:
+        resp = self.table.get_item(
+            Key={"PK": f"AUTH#{email.lower()}", "SK": "CREDENTIAL"}
+        )
+        return resp.get("Item")

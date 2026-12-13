@@ -82,7 +82,7 @@ class AppSyncClient:
         self._execute("group", self.MUTATION_PUBLISH_GROUP_EVENT, variables)
 
     def _execute(self, channel: str, query: str, variables: dict[str, Any]) -> None:
-        if self.settings.use_mock_aws_integrations or not self.settings.appsync_graphql_endpoint:
+        if self.settings.use_inprocess_integrations or not self.settings.appsync_graphql_endpoint:
             self.mock_published_events.append(
                 {"channel": channel, "variables": variables}
             )
